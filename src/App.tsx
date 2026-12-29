@@ -1,11 +1,16 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Header } from './components/Header';
+import { AuthModal } from './components/AuthModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { getActiveProfile, switchDemoRole } from './services/authAndStore';
+import {
+  fetchCurrentUser,
+  logoutAccount,
+  quickDemoLogin,
+  type BackendMode
+} from './services/authAndStore';
 import type { UserProfile } from './types/science';
 
-// Code-split every major page for tiny initial JS footprint
 const HomePage = lazy(() => import('./pages/HomePage'));
 const LabPage = lazy(() => import('./pages/LabPage'));
 const VideosPage = lazy(() => import('./pages/VideosPage'));
@@ -23,17 +28,47 @@ function PageFallback() {
 }
 
 export default function App() {
-  const [profile, setProfile] = useState<UserProfile | null>(() => getActiveProfile());
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [backendMode, setBackendMode] = useState<BackendMode>('local-demo');
+  const [authReady, setAuthReady] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
 
-  const handleSwitchRole = (role: 'student' | 'teacher') => {
-    const next = switchDemoRole(role);
-    setProfile(next);
+  useEffect(() => {
+    let alive = true;
+    fetchCurrentUser()
+      .then(({ user, mode }) => {
+        if (alive) {
+          setProfile(user);
+          setBackendMode(mode);
+          setAuthReady(true);
+        }
+      })
+      .catch(() => {
+        if (alive) setAuthReady(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutAccount();
+    setProfile(null);
+  };
+
+  const handleQuickRole = async (role: 'student' | 'teacher') => {
+    const user = await quickDemoLogin(role);
+    setProfile(user);
   };
 
   return (
     <BrowserRouter>
       <div className="flex h-full w-full flex-col overflow-hidden bg-canvas text-ink">
-        <Header profile={profile} onSwitchRole={handleSwitchRole} />
+        <Header
+          profile={profile}
+          onOpenAuth={() => setAuthOpen(true)}
+          onLogout={() => void handleLogout()}
+        />
         <div className="min-h-0 flex-1 overflow-hidden">
           <ErrorBoundary scopeLabel="ứng dụng">
             <Suspense fallback={<PageFallback />}>
@@ -46,7 +81,15 @@ export default function App() {
                 <Route path="/island" element={<IslandPage />} />
                 <Route
                   path="/assignments"
-                  element={<AssignmentsPage profile={profile} onSwitchRole={handleSwitchRole} />}
+                  element={
+                    <AssignmentsPage
+                      profile={profile}
+                      authReady={authReady}
+                      backendMode={backendMode}
+                      onOpenAuth={() => setAuthOpen(true)}
+                      onSwitchDemoRole={(r) => void handleQuickRole(r)}
+                    />
+                  }
                 />
                 <Route path="/guide" element={<GuidePage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
@@ -54,6 +97,12 @@ export default function App() {
             </Suspense>
           </ErrorBoundary>
         </div>
+
+        <AuthModal
+          open={authOpen}
+          onClose={() => setAuthOpen(false)}
+          onSuccess={(user) => setProfile(user)}
+        />
       </div>
     </BrowserRouter>
   );

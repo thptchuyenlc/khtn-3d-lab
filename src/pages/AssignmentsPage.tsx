@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Camera,
@@ -8,7 +8,9 @@ import {
   Copy,
   Download,
   FileText,
+  LogIn,
   Plus,
+  RefreshCw,
   Send,
   Trash2,
   Users
@@ -30,13 +32,13 @@ import {
   deleteAssignmentCascade,
   deleteClassroomCascade,
   gradeStudentSubmission,
-  isFirebaseConfigured,
   joinClassroomByCode,
   listAssignmentsForUser,
   listClassesForUser,
   listSubmissionsForAssignment,
   listSubmissionsForStudent,
-  saveStudentSubmission
+  saveStudentSubmission,
+  type BackendMode
 } from '../services/authAndStore';
 import { LabViewport3D, type LabViewportHandle } from '../components/LabViewport3D';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -56,9 +58,6 @@ function defaultDueInput(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T21:00`;
 }
 
-// ============================================================================
-// Split-screen Student 3D Lab Assignment Workspace (with unsaved-change guard)
-// ============================================================================
 function StudentWorkspace({
   student,
   assignment,
@@ -92,6 +91,7 @@ function StudentWorkspace({
   const [snapshot, setSnapshot] = useState<string | undefined>(initialSubmission?.snapshotDataUrl);
   const [status, setStatus] = useState<Submission['status']>(initialSubmission?.status ?? 'draft');
   const [isDirty, setIsDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -108,7 +108,6 @@ function StudentWorkspace({
     };
   }, [assignment.experimentId]);
 
-  // Warn before browser refresh / closing tab if student has unsaved work
   useEffect(() => {
     if (!isDirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -131,10 +130,12 @@ function StudentWorkspace({
     setNotice({ ok: true, text: `Đã chụp ảnh thí nghiệm 3D dạng JPEG (~${kb} KB).` });
   };
 
-  const handleSave = (nextStatus: 'draft' | 'submitted') => {
-    if (isLocked) return;
+  const handleSave = async (nextStatus: 'draft' | 'submitted') => {
+    if (isLocked || saving) return;
+    setSaving(true);
+    setNotice(null);
     try {
-      const saved = saveStudentSubmission(assignment, student, {
+      const saved = await saveStudentSubmission(assignment, student, {
         status: nextStatus,
         tableValues,
         calcAnswers,
@@ -142,11 +143,14 @@ function StudentWorkspace({
         snapshotDataUrl: snapshot
       });
       setStatus(saved.status);
+      setSnapshot(saved.snapshotDataUrl);
       setIsDirty(false);
       onSaved(saved);
-      setNotice({ ok: true, text: nextStatus === 'submitted' ? 'Đã nộp bài thành công!' : 'Đã lưu nháp.' });
+      setNotice({ ok: true, text: nextStatus === 'submitted' ? 'Đã nộp bài lên máy chủ thành công!' : 'Đã lưu nháp.' });
     } catch (err) {
       setNotice({ ok: false, text: err instanceof Error ? err.message : 'Không thể lưu bài.' });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -180,18 +184,13 @@ function StudentWorkspace({
     }
   };
 
-  const tryBack = () => {
-    if (isDirty) setConfirmLeaveOpen(true);
-    else onBack();
-  };
-
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
-            onClick={tryBack}
+            onClick={() => (isDirty ? setConfirmLeaveOpen(true) : onBack())}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -266,7 +265,6 @@ function StudentWorkspace({
               </div>
             )}
 
-            {/* Measurement Table */}
             <section className="rounded-2xl border border-slate-200 bg-white p-4">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                 I. Bảng số liệu đo từ thí nghiệm 3D
@@ -315,7 +313,6 @@ function StudentWorkspace({
               </div>
             </section>
 
-            {/* Calculations */}
             {assignment.calculations.length > 0 && (
               <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">II. Câu tính toán</h3>
@@ -363,7 +360,6 @@ function StudentWorkspace({
               </section>
             )}
 
-            {/* Report Sections */}
             <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">III. Báo cáo thực hành</h3>
               {assignment.reportSections.map((sec) => (
@@ -387,7 +383,6 @@ function StudentWorkspace({
               ))}
             </section>
 
-            {/* Captured 3D Snapshot Preview */}
             {snapshot && (
               <section className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center justify-between">
@@ -422,18 +417,20 @@ function StudentWorkspace({
             <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200 bg-white px-4 py-3 safe-pb">
               <button
                 type="button"
-                onClick={() => handleSave('draft')}
-                className="inline-flex min-h-[40px] items-center rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                disabled={saving}
+                onClick={() => void handleSave('draft')}
+                className="inline-flex min-h-[40px] items-center rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
               >
                 Lưu nháp
               </button>
               <button
                 type="button"
-                onClick={() => handleSave('submitted')}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-blue-700 px-5 text-xs font-bold text-white hover:bg-blue-800"
+                disabled={saving}
+                onClick={() => void handleSave('submitted')}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-blue-700 px-5 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                Nộp bài
+                {saving ? 'Đang nộp…' : 'Nộp bài'}
               </button>
             </div>
           )}
@@ -455,26 +452,33 @@ function StudentWorkspace({
   );
 }
 
-// ============================================================================
-// Main Assignments Hub (Teacher & Student Modes)
-// ============================================================================
 export default function AssignmentsPage({
   profile,
-  onSwitchRole
+  authReady,
+  backendMode,
+  onOpenAuth,
+  onSwitchDemoRole
 }: {
   profile: UserProfile | null;
-  onSwitchRole: (role: 'student' | 'teacher') => void;
+  authReady: boolean;
+  backendMode: BackendMode;
+  onOpenAuth: () => void;
+  onSwitchDemoRole: (role: 'student' | 'teacher') => void;
 }) {
   const [teacherTab, setTeacherTab] = useState<'assign' | 'submissions' | 'classes'>('assign');
   const [studentTab, setStudentTab] = useState<'assigned' | 'classes'>('assigned');
-  const [version, setVersion] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
 
-  // Student states
+  const [classes, setClasses] = useState<Classroom[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [mySubmissions, setMySubmissions] = useState<Submission[]>([]);
+  const [subsForAsg, setSubsForAsg] = useState<Submission[]>([]);
+
   const [joinCode, setJoinCode] = useState('');
   const [joinNotice, setJoinNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [workingAsg, setWorkingAsg] = useState<Assignment | null>(null);
 
-  // Teacher Class form
   const [newClassName, setNewClassName] = useState('');
   const [newClassGrade, setNewClassGrade] = useState<GradeLevel>(9);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -482,7 +486,6 @@ export default function AssignmentsPage({
     { kind: 'class'; id: string; label: string } | { kind: 'assignment'; id: string; label: string } | null
   >(null);
 
-  // Teacher Assignment form (BUG FIXED: syncs experimentId cleanly when subject/grade changes!)
   const [asgSubject, setAsgSubject] = useState<SubjectId>('physics');
   const [asgGrade, setAsgGrade] = useState<GradeLevel>(9);
   const matchingExperiments = useMemo(
@@ -490,13 +493,12 @@ export default function AssignmentsPage({
     [asgSubject, asgGrade]
   );
   const [asgExpId, setAsgExpId] = useState<string>('khtn9-ly-dinh-luat-ohm');
-  const [asgClassId, setAsgClassId] = useState<string>('cls-demo-9a');
+  const [asgClassId, setAsgClassId] = useState<string>('');
   const [asgTitle, setAsgTitle] = useState<string>('Thực hành Định luật Ohm');
   const [asgDue, setAsgDue] = useState<string>(defaultDueInput);
   const [asgReportSecs, setAsgReportSecs] = useState<ReportSectionKey[]>(ALL_REPORT_SECTIONS);
   const [asgNotice, setAsgNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Grading modal state
   const [selectedAsgForSubs, setSelectedAsgForSubs] = useState<string>('');
   const [gradingSub, setGradingSub] = useState<Submission | null>(null);
   const [gradeScore, setGradeScore] = useState('9');
@@ -514,18 +516,35 @@ export default function AssignmentsPage({
     }
   }, [matchingExperiments]);
 
-  const classes = useMemo<Classroom[]>(
-    () => (profile ? listClassesForUser(profile) : []),
-    [profile, version]
-  );
-  const assignments = useMemo<Assignment[]>(
-    () => (profile ? listAssignmentsForUser(profile) : []),
-    [profile, version]
-  );
-  const mySubmissions = useMemo<Submission[]>(
-    () => (profile && profile.role === 'student' ? listSubmissionsForStudent(profile.uid) : []),
-    [profile, version]
-  );
+  const reloadAll = useCallback(async () => {
+    if (!profile) {
+      setClasses([]);
+      setAssignments([]);
+      setMySubmissions([]);
+      return;
+    }
+    setLoading(true);
+    setLoadErr('');
+    try {
+      const [clsList, asgList] = await Promise.all([
+        listClassesForUser(profile),
+        listAssignmentsForUser(profile)
+      ]);
+      setClasses(clsList);
+      setAssignments(asgList);
+      if (profile.role === 'student') {
+        setMySubmissions(await listSubmissionsForStudent(profile.uid));
+      }
+    } catch (err) {
+      setLoadErr(err instanceof Error ? err.message : 'Không thể tải dữ liệu.');
+    } finally {
+      setLoading(false);
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    void reloadAll();
+  }, [reloadAll]);
 
   useEffect(() => {
     if (classes.length > 0 && !classes.some((c) => c.id === asgClassId)) {
@@ -536,38 +555,68 @@ export default function AssignmentsPage({
   useEffect(() => {
     if (assignments.length > 0 && !assignments.some((a) => a.id === selectedAsgForSubs)) {
       setSelectedAsgForSubs(assignments[0].id);
+    } else if (assignments.length === 0) {
+      setSelectedAsgForSubs('');
     }
   }, [assignments, selectedAsgForSubs]);
 
-  const currentSubsForAsg = useMemo(
-    () => (selectedAsgForSubs ? listSubmissionsForAssignment(selectedAsgForSubs) : []),
-    [selectedAsgForSubs, version]
-  );
+  const reloadTeacherSubs = useCallback(async () => {
+    if (!profile || profile.role !== 'teacher' || !selectedAsgForSubs) {
+      setSubsForAsg([]);
+      return;
+    }
+    try {
+      setSubsForAsg(await listSubmissionsForAssignment(selectedAsgForSubs));
+    } catch {
+      setSubsForAsg([]);
+    }
+  }, [profile, selectedAsgForSubs]);
 
-  const reload = () => setVersion((v) => v + 1);
+  useEffect(() => {
+    void reloadTeacherSubs();
+  }, [reloadTeacherSubs]);
+
+  if (!authReady) {
+    return (
+      <div className="flex h-full items-center justify-center text-xs font-bold text-slate-500">
+        Đang kiểm tra kết nối máy chủ…
+      </div>
+    );
+  }
 
   if (!profile) {
     return (
       <div className="flex h-full items-center justify-center p-6">
-        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-extrabold text-slate-900">Chọn vai trò để vào Bài tập 3D</h1>
-          <p className="mt-1.5 text-xs text-slate-600">
-            Bạn có thể dùng thử ngay cả 2 vai trò Học sinh và Giáo viên ở chế độ cục bộ hoặc cấu hình Firebase Auth.
+        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm">
+          <h1 className="text-lg font-extrabold text-slate-900">Bài tập Thực hành 3D</h1>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+            Đăng nhập bằng tài khoản Học sinh hoặc Giáo viên để nhận bài, chụp ảnh 3D, nộp bài tập trung và chấm điểm trên máy chủ{' '}
+            <strong>{backendMode === 'server-sqlite' ? 'SQLite cục bộ' : 'Demo'}</strong>.
           </p>
-          <div className="mt-5 flex justify-center gap-2.5">
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
-              onClick={() => onSwitchRole('student')}
-              className="min-h-[42px] rounded-xl bg-blue-700 px-5 text-xs font-bold text-white hover:bg-blue-800"
+              onClick={onOpenAuth}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white hover:bg-slate-800"
             >
-              Vào vai Học sinh
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              Đăng nhập / Đăng ký
+            </button>
+          </div>
+          <div className="mt-4 flex justify-center gap-2 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              onClick={() => onSwitchDemoRole('student')}
+              className="min-h-[36px] rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
+            >
+              Vào nhanh HS mẫu
             </button>
             <button
               type="button"
-              onClick={() => onSwitchRole('teacher')}
-              className="min-h-[42px] rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white hover:bg-emerald-800"
+              onClick={() => onSwitchDemoRole('teacher')}
+              className="min-h-[36px] rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
             >
-              Vào vai Giáo viên
+              Vào nhanh GV mẫu
             </button>
           </div>
         </div>
@@ -584,9 +633,9 @@ export default function AssignmentsPage({
         initialSubmission={existing}
         onBack={() => {
           setWorkingAsg(null);
-          reload();
+          void reloadAll();
         }}
-        onSaved={() => reload()}
+        onSaved={() => void reloadAll()}
       />
     );
   }
@@ -606,7 +655,7 @@ export default function AssignmentsPage({
     try {
       const mod = await import('../data/experimentDetails');
       const detail = mod.getExperimentDetail(asgExpId);
-      createAssignment(profile, {
+      await createAssignment(profile, {
         title: asgTitle.trim() || `${detail.lessonCode}: ${detail.title}`,
         classId: cls.id,
         className: cls.name,
@@ -620,52 +669,57 @@ export default function AssignmentsPage({
         reportSections: asgReportSecs.length > 0 ? asgReportSecs : ['conclusion']
       });
       setAsgNotice({ ok: true, text: `Đã giao bài tập 3D tới Lớp ${cls.name}!` });
-      reload();
+      await reloadAll();
       setTeacherTab('submissions');
     } catch (err) {
       setAsgNotice({ ok: false, text: err instanceof Error ? err.message : 'Không thể giao bài.' });
     }
   };
 
-  const handleCreateClass = (e: React.FormEvent) => {
+  const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      createClassroom(profile, newClassName, newClassGrade);
+      await createClassroom(profile, newClassName, newClassGrade);
       setNewClassName('');
-      reload();
-    } catch {
-      // ignore
+      await reloadAll();
+    } catch (err) {
+      setLoadErr(err instanceof Error ? err.message : 'Không thể tạo lớp.');
     }
   };
 
-  const handleJoinClass = (e: React.FormEvent) => {
+  const handleJoinClass = async (e: React.FormEvent) => {
     e.preventDefault();
     setJoinNotice(null);
     try {
-      const cls = joinClassroomByCode(profile, joinCode);
+      const cls = await joinClassroomByCode(profile, joinCode);
       setJoinCode('');
       setJoinNotice({ ok: true, text: `Đã tham gia Lớp ${cls.name} (Khối ${cls.grade})!` });
-      reload();
+      await reloadAll();
     } catch (err) {
       setJoinNotice({ ok: false, text: err instanceof Error ? err.message : 'Không thể tham gia lớp.' });
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!confirmDelete) return;
-    if (confirmDelete.kind === 'class') deleteClassroomCascade(profile, confirmDelete.id);
-    else deleteAssignmentCascade(profile, confirmDelete.id);
-    setConfirmDelete(null);
-    reload();
+    try {
+      if (confirmDelete.kind === 'class') await deleteClassroomCascade(profile, confirmDelete.id);
+      else await deleteAssignmentCascade(profile, confirmDelete.id);
+      setConfirmDelete(null);
+      await reloadAll();
+    } catch (err) {
+      setLoadErr(err instanceof Error ? err.message : 'Không thể xóa.');
+      setConfirmDelete(null);
+    }
   };
 
-  const handleSaveGrade = () => {
+  const handleSaveGrade = async () => {
     if (!gradingSub) return;
     setGradeErr('');
     try {
-      gradeStudentSubmission(profile, gradingSub.id, Number(gradeScore), gradeFeedback);
+      await gradeStudentSubmission(profile, gradingSub.id, Number(gradeScore), gradeFeedback);
       setGradingSub(null);
-      reload();
+      await reloadTeacherSubs();
     } catch (err) {
       setGradeErr(err instanceof Error ? err.message : 'Điểm không hợp lệ.');
     }
@@ -676,31 +730,45 @@ export default function AssignmentsPage({
   return (
     <div className="h-full overflow-y-auto px-4 py-6 sm:px-6 lab-scroll">
       <div className="mx-auto max-w-[1160px] space-y-5">
-        {/* Banner */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900 px-5 py-4 text-white shadow-sm">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-extrabold tracking-tight sm:text-xl">
                 {profile.role === 'teacher' ? 'Quản lý Lớp học & Giao bài 3D' : 'Bài tập Thực hành 3D được giao'}
               </h1>
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10.5px] font-bold text-sky-200">
-                {isFirebaseConfigured ? 'Firebase Cloud' : 'Chế độ Demo cục bộ'}
+              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">
+                {backendMode === 'server-sqlite' ? 'Máy chủ SQLite nội bộ' : 'Chế độ Demo cục bộ'}
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-300">
-              {profile.displayName} · <span className="font-mono">{profile.userCode}</span> · {profile.school}
+              {profile.displayName} · <span className="font-mono">{profile.userCode}</span> · @{profile.username}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onSwitchRole(profile.role === 'teacher' ? 'student' : 'teacher')}
-            className="min-h-[38px] rounded-xl border border-white/25 bg-white/10 px-3.5 text-xs font-bold text-white hover:bg-white/20"
-          >
-            Đổi sang vai {profile.role === 'teacher' ? 'Học sinh' : 'Giáo viên'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void reloadAll()}
+              aria-label="Làm mới dữ liệu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/25 bg-white/10 text-white hover:bg-white/20"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onSwitchDemoRole(profile.role === 'teacher' ? 'student' : 'teacher')}
+              className="min-h-[36px] rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/20"
+            >
+              Chuyển nhanh {profile.role === 'teacher' ? 'HS mẫu' : 'GV mẫu'}
+            </button>
+          </div>
         </div>
 
-        {/* Role Sub-tabs */}
+        {loadErr && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-800">
+            {loadErr}
+          </div>
+        )}
+
         {profile.role === 'teacher' ? (
           <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-white p-1">
             {(
@@ -746,7 +814,6 @@ export default function AssignmentsPage({
           </div>
         )}
 
-        {/* TEACHER: ASSIGN */}
         {profile.role === 'teacher' && teacherTab === 'assign' && (
           <form onSubmit={(e) => void handleCreateAssignment(e)} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
@@ -889,7 +956,6 @@ export default function AssignmentsPage({
           </form>
         )}
 
-        {/* TEACHER: SUBMISSIONS & GRADING */}
         {profile.role === 'teacher' && teacherTab === 'submissions' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
@@ -932,14 +998,14 @@ export default function AssignmentsPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {currentSubsForAsg.length === 0 ? (
+                  {subsForAsg.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                        Chưa có học sinh nào nộp bài này. (Bạn có thể chuyển sang vai <strong>Học sinh</strong> ở góc trên để làm thử và nộp bài!)
+                        Chưa có học sinh nào nộp bài này.
                       </td>
                     </tr>
                   ) : (
-                    currentSubsForAsg.map((sub) => (
+                    subsForAsg.map((sub) => (
                       <tr key={sub.id}>
                         <td className="px-4 py-3 font-bold text-slate-900">{sub.studentName}</td>
                         <td className="px-4 py-3 font-mono text-blue-800">{sub.studentCode}</td>
@@ -983,10 +1049,9 @@ export default function AssignmentsPage({
           </div>
         )}
 
-        {/* TEACHER: CLASSES */}
         {profile.role === 'teacher' && teacherTab === 'classes' && (
           <div className="space-y-4">
-            <form onSubmit={handleCreateClass} className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[1.5fr_0.8fr_auto] sm:items-end">
+            <form onSubmit={(e) => void handleCreateClass(e)} className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[1.5fr_0.8fr_auto] sm:items-end">
               <div>
                 <label htmlFor="cls-name" className="mb-1 block text-xs font-bold text-slate-700">Tên lớp mới</label>
                 <input
@@ -1060,7 +1125,6 @@ export default function AssignmentsPage({
           </div>
         )}
 
-        {/* STUDENT: ASSIGNED */}
         {profile.role === 'student' && studentTab === 'assigned' && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {assignments.length === 0 ? (
@@ -1112,10 +1176,9 @@ export default function AssignmentsPage({
           </div>
         )}
 
-        {/* STUDENT: JOIN CLASS */}
         {profile.role === 'student' && studentTab === 'classes' && (
           <div className="space-y-4">
-            <form onSubmit={handleJoinClass} className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-end">
+            <form onSubmit={(e) => void handleJoinClass(e)} className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-end">
               <div className="flex-1">
                 <label htmlFor="join-code" className="mb-1 block text-xs font-bold text-slate-700">
                   Nhập mã lớp 6 ký tự (ví dụ: KHTN9A)
@@ -1163,7 +1226,6 @@ export default function AssignmentsPage({
         )}
       </div>
 
-      {/* Grading Modal */}
       <Modal
         open={Boolean(gradingSub && activeAsgObj)}
         onClose={() => setGradingSub(null)}
@@ -1238,7 +1300,7 @@ export default function AssignmentsPage({
               </button>
               <button
                 type="button"
-                onClick={handleSaveGrade}
+                onClick={() => void handleSaveGrade()}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-700 px-5 font-bold text-white hover:bg-emerald-800"
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -1252,8 +1314,8 @@ export default function AssignmentsPage({
       <ConfirmDialog
         open={Boolean(confirmDelete)}
         title={confirmDelete?.kind === 'class' ? 'Xác nhận xóa lớp học?' : 'Xác nhận xóa bài tập?'}
-        message={`Hành động này sẽ xóa vĩnh viễn "${confirmDelete?.label ?? ''}" cùng toàn bộ bài nộp liên quan và không thể hoàn tác.`}
-        onConfirm={handleConfirmDelete}
+        message={`Hành động này sẽ xóa vĩnh viễn "${confirmDelete?.label ?? ''}" cùng toàn bộ bài nộp và ảnh chụp 3D liên quan.`}
+        onConfirm={() => void handleConfirmDelete()}
         onCancel={() => setConfirmDelete(null)}
       />
     </div>

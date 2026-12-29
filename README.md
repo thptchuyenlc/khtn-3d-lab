@@ -10,23 +10,33 @@ Nền tảng học tập và phòng thí nghiệm 3D tương tác môn **Khoa h�
 - **Bài giảng phân cảnh minh họa** có timeline tự chạy và mở thẳng sang 3D.
 - **Trắc nghiệm ôn tập** (`/data/quiz-bank.json`) hiển thị công thức KaTeX an toàn + lưu điểm cao nhất.
 - **Quần đảo Khoa học (12 hòn đảo):** thi đua 2 đội trên lớp với đồng hồ đếm ngược 30s/10s và bộ tổng hợp nhạc nền/SFX bằng Web Audio API.
-- **Lớp học, Giao bài & Chấm điểm 3D:** làm bài chia đôi màn hình, chụp ảnh 3D JPEG trực tiếp, xuất báo cáo Word (`.docx`), hoạt động ngay ở Chế độ Demo cục bộ hoặc kết nối Firebase Auth + Cloud Firestore.
+- **Lớp học, Giao bài & Chấm điểm 3D:** làm bài chia đôi màn hình, chụp ảnh 3D JPEG trực tiếp, xuất báo cáo Word (`.docx`), hoạt động với **máy chủ tự vận hành Node.js + SQLite nội bộ** (đăng nhập `HttpOnly` cookie, lưu bài và ảnh thật trên máy chủ) hoặc fallback Chế độ Demo cục bộ khi deploy tĩnh.
 - **Gia sư AI tích hợp** (`/api/ai-chat`) với rate-limit, tra cứu ngữ cảnh bài học phía server và fallback cục bộ khi chưa cấu hình API key.
 
-## Chạy cục bộ
+## Tự dựng máy chủ trên máy tính Windows (LAN + Cloudflare Tunnel)
+Xem hướng dẫn chi tiết tại [SELF_HOSTING.md](./SELF_HOSTING.md):
+- **Chạy mạng LAN / Wi-Fi lớp học:** nhấp đúp `start-lan-server.bat` hoặc chạy `npm start` (mặc định cổng `3800`).
+- **Mở truy cập HTTPS từ nhà qua Cloudflare Tunnel:** nhấp đúp `start-public-tunnel.bat` (yêu cầu `cloudflared`).
+- **Sao lưu CSDL SQLite & ảnh học sinh an toàn:** nhấp đúp `backup-db.bat` hoặc chạy `npm run backup`.
+
+## Chạy phát triển cục bộ
 ```bash
 npm install
+# Cửa sổ 1: chạy backend SQLite tại cổng 3800
+npm run server
+# Cửa sổ 2: chạy Vite dev server (tự proxy /api sang cổng 3800)
 npm run dev
 ```
 
-## Build kiểm thử production
+## Build & chạy production trên máy chủ nội bộ
 ```bash
 npm run build
-npm run preview
+npm run server
 ```
 
-## Cấu hình triển khai (Vercel + Firebase + OpenRouter)
-Sao chép `.env.example` thành `.env` (hoặc cấu hình Environment Variables trên Vercel):
+## Cấu hình môi trường (`.env`)
+Sao chép `.env.example` thành `.env`:
+- `PORT`, `HOST`, `DATA_DIR`, `SESSION_DAYS`: cấu hình máy chủ Node.js + SQLite nội bộ.
+- `TEACHER_INVITE_CODE`: mã mời đăng ký tài khoản Giáo viên xác thực phía server (mặc định `GV-KHTN2026`, cần đổi trước khi mở công khai).
 - `OPENROUTER_API_KEY`: khóa API phía server cho `/api/ai-chat` (tùy chọn; thiếu khóa sẽ dùng chế độ fallback cục bộ).
-- `VITE_FIREBASE_*`: cấu hình Firebase Auth + Firestore (tùy chọn; thiếu cấu hình ứng dụng chạy ở Chế độ Demo cục bộ).
-- Triển khai rules bảo mật tại `firestore.rules` lên dự án Firebase trước khi mở công khai.
+- `VITE_FIREBASE_*`: tùy chọn nếu chỉ muốn triển khai tĩnh kèm Firebase Auth + Firestore (`firestore.rules`).

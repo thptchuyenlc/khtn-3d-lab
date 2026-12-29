@@ -1,9 +1,57 @@
-import type { Assignment, Classroom, GradeLevel, Submission, UserProfile } from '../types/science';
+import type { Assignment, Classroom, GradeLevel, Submission, UserProfile, UserRole } from '../types/science';
 import { EXPERIMENTS_INDEX } from '../data/experimentsIndex';
 
 const STORAGE_KEY = 'khoahoc3d_demo_store_v1';
 const MAX_SNAPSHOT_CHARS = 350_000;
 
+export type BackendMode = 'server-sqlite' | 'local-demo';
+
+let detectedMode: BackendMode | null = null;
+
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    ...init
+  });
+  const text = await res.text();
+  let json: Record<string, unknown> = {};
+  try {
+    json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    // non-json response
+  }
+  if (!res.ok) {
+    throw new Error(typeof json.error === 'string' ? json.error : `Lỗi máy chủ (HTTP ${res.status})`);
+  }
+  return json as T;
+}
+
+export async function detectBackendMode(): Promise<BackendMode> {
+  if (detectedMode) return detectedMode;
+  try {
+    const res = await fetch('/api/health', { credentials: 'include' });
+    if (res.ok) {
+      const data = (await res.json()) as { ok?: boolean; mode?: string };
+      if (data.ok && data.mode === 'self-hosted-sqlite') {
+        detectedMode = 'server-sqlite';
+        return detectedMode;
+      }
+    }
+  } catch {
+    // fallback to local demo
+  }
+  detectedMode = 'local-demo';
+  return detectedMode;
+}
+
+export function getBackendModeSync(): BackendMode {
+  return detectedMode ?? 'local-demo';
+}
+
+// ============================================================================
+// Local Demo Fallback Store (used only when no Node+SQLite backend is running)
+// ============================================================================
 interface DemoStoreData {
   activeUid: string | null;
   users: UserProfile[];
@@ -11,13 +59,6 @@ interface DemoStoreData {
   assignments: Assignment[];
   submissions: Submission[];
 }
-
-export const isFirebaseConfigured = Boolean(
-  import.meta.env.VITE_FIREBASE_API_KEY &&
-    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN &&
-    import.meta.env.VITE_FIREBASE_PROJECT_ID &&
-    import.meta.env.VITE_FIREBASE_APP_ID
-);
 
 function randomCode(len: number): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -33,27 +74,25 @@ function createInitialDemoData(): DemoStoreData {
   const teacher: UserProfile = {
     uid: 'demo-teacher-1',
     userCode: 'KH-GV0001',
-    username: 'giaovien.khtn',
+    username: 'giaovien',
     email: 'giaovien@demo.khoahoc3d.local',
-    displayName: 'Thầy Minh (GV Mẫu)',
+    displayName: 'Giáo viên KHTN (Demo)',
     role: 'teacher',
     school: 'THCS Thực hành KHTN',
     className: 'Tổ Khoa học tự nhiên',
     createdAt: now
   };
-
   const student: UserProfile = {
     uid: 'demo-student-1',
     userCode: 'KH-HS0001',
-    username: 'hocsinh.9a',
+    username: 'hocsinh',
     email: 'hocsinh@demo.khoahoc3d.local',
-    displayName: 'Nguyễn An (HS Mẫu)',
+    displayName: 'Nguyễn An (HS 9A)',
     role: 'student',
     school: 'THCS Thực hành KHTN',
     className: '9A',
     createdAt: now
   };
-
   const sampleClass: Classroom = {
     id: 'cls-demo-9a',
     name: '9A',
@@ -74,7 +113,6 @@ function createInitialDemoData(): DemoStoreData {
     ],
     createdAt: now
   };
-
   const sampleAssignment: Assignment = {
     id: 'asg-demo-ohm',
     title: 'Thực hành Định luật Ohm — Đo I theo U và R',
@@ -100,9 +138,7 @@ function createInitialDemoData(): DemoStoreData {
         { id: 'r3', cells: { trial: 'Lần 3', u: '9,0', r: '10', i: '' } }
       ]
     },
-    calculations: [
-      { id: 'c1', label: 'Tính công suất điện ở lần đo 3', formulaHint: 'P = U · I', unit: 'W' }
-    ],
+    calculations: [{ id: 'c1', label: 'Tính công suất điện ở lần đo 3', formulaHint: 'P = U · I', unit: 'W' }],
     reportSections: ['objective', 'observation', 'explanation', 'conclusion'],
     createdAt: now
   };
@@ -121,7 +157,7 @@ function loadDemoStore(): DemoStoreData {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw) as DemoStoreData;
   } catch {
-    // ignore corrupted storage
+    // ignore
   }
   const initial = createInitialDemoData();
   saveDemoStore(initial);
@@ -132,17 +168,100 @@ function saveDemoStore(data: DemoStoreData): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
-    throw new Error('Bộ nhớ trình duyệt đã đầy — hãy xóa bớt ảnh chụp cũ.');
+    throw new Error('Bộ nhớ trình duyệt đã đầy — hãy xóa bớt dữ liệu cũ.');
   }
 }
 
-export function getActiveProfile(): UserProfile | null {
+// ============================================================================
+// Unified Async API (Server SQLite if available, else Local Demo)
+// ============================================================================
+export async function fetchCurrentUser(): Promise<{ user: UserProfile | null; mode: BackendMode }> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ user: UserProfile | null }>('/api/auth/me');
+    return { user: data.user, mode };
+  }
   const store = loadDemoStore();
-  if (!store.activeUid) return null;
-  return store.users.find((u) => u.uid === store.activeUid) ?? null;
+  const user = store.activeUid ? store.users.find((u) => u.uid === store.activeUid) ?? null : null;
+  return { user, mode };
 }
 
-export function switchDemoRole(role: 'student' | 'teacher'): UserProfile {
+export async function loginAccount(identifier: string, password: string): Promise<UserProfile> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ user: UserProfile }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password })
+    });
+    return data.user;
+  }
+  const store = loadDemoStore();
+  const idLow = identifier.trim().toLowerCase();
+  const found = store.users.find((u) => u.username.toLowerCase() === idLow || u.email.toLowerCase() === idLow);
+  if (!found) throw new Error('Không tìm thấy tài khoản (dùng "giaovien" hoặc "hocsinh").');
+  store.activeUid = found.uid;
+  saveDemoStore(store);
+  return found;
+}
+
+export async function registerAccount(input: {
+  displayName: string;
+  username: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  school: string;
+  className: string;
+  teacherInviteCode?: string;
+}): Promise<UserProfile> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ user: UserProfile }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input)
+    });
+    return data.user;
+  }
+  const store = loadDemoStore();
+  const cleanUser = input.username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 24);
+  if (cleanUser.length < 3) throw new Error('Tên đăng nhập cần tối thiểu 3 ký tự.');
+  if (store.users.some((u) => u.username === cleanUser)) throw new Error('Tên đăng nhập đã tồn tại.');
+  const profile: UserProfile = {
+    uid: `demo-${Date.now()}`,
+    userCode: `KH-${randomCode(6)}`,
+    username: cleanUser,
+    email: input.email.trim() || `${cleanUser}@demo.local`,
+    displayName: input.displayName.trim() || cleanUser,
+    role: 'student',
+    school: input.school.trim(),
+    className: input.className.trim(),
+    createdAt: new Date().toISOString()
+  };
+  store.users.push(profile);
+  store.activeUid = profile.uid;
+  saveDemoStore(store);
+  return profile;
+}
+
+export async function logoutAccount(): Promise<void> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
+    return;
+  }
+  const store = loadDemoStore();
+  store.activeUid = null;
+  saveDemoStore(store);
+}
+
+export async function quickDemoLogin(role: 'student' | 'teacher'): Promise<UserProfile> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    return loginAccount(
+      role === 'teacher' ? 'giaovien' : 'hocsinh',
+      role === 'teacher' ? 'GiaoVien@123' : 'HocSinh@123'
+    );
+  }
   const store = loadDemoStore();
   const target = store.users.find((u) => u.role === role) ?? store.users[0];
   store.activeUid = target.uid;
@@ -150,67 +269,32 @@ export function switchDemoRole(role: 'student' | 'teacher'): UserProfile {
   return target;
 }
 
-export function logoutProfile(): void {
-  const store = loadDemoStore();
-  store.activeUid = null;
-  saveDemoStore(store);
-}
-
-export function registerDemoStudent(input: {
-  displayName: string;
-  username: string;
-  school: string;
-  className: string;
-  email: string;
-}): UserProfile {
-  const store = loadDemoStore();
-  const cleanName = input.displayName.trim();
-  if (!cleanName) throw new Error('Vui lòng nhập họ và tên.');
-  const cleanUser = input.username
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]/g, '')
-    .slice(0, 24);
-  if (cleanUser.length < 3) throw new Error('Tên đăng nhập cần tối thiểu 3 ký tự (chữ thường, số, ., _, -).');
-  if (store.users.some((u) => u.username === cleanUser)) {
-    throw new Error('Tên đăng nhập đã tồn tại.');
+export async function listClassesForUser(profile: UserProfile): Promise<Classroom[]> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ classes: Classroom[] }>('/api/classes');
+    return data.classes;
   }
-
-  // Always create student role on client signup (prevents self-promotion to teacher!)
-  const profile: UserProfile = {
-    uid: `demo-${Date.now()}`,
-    userCode: `KH-${randomCode(6)}`,
-    username: cleanUser,
-    email: input.email.trim() || `${cleanUser}@demo.local`,
-    displayName: cleanName,
-    role: 'student',
-    school: input.school.trim() || 'THCS Thực hành',
-    className: input.className.trim() || '8A',
-    createdAt: new Date().toISOString()
-  };
-
-  store.users.push(profile);
-  store.activeUid = profile.uid;
-  saveDemoStore(store);
-  return profile;
-}
-
-export function listClassesForUser(profile: UserProfile): Classroom[] {
   const store = loadDemoStore();
-  if (profile.role === 'teacher') {
-    return store.classes.filter((c) => c.teacherId === profile.uid);
-  }
-  return store.classes.filter((c) => c.studentIds.includes(profile.uid));
+  return profile.role === 'teacher'
+    ? store.classes.filter((c) => c.teacherId === profile.uid)
+    : store.classes.filter((c) => c.studentIds.includes(profile.uid));
 }
 
-export function createClassroom(teacher: UserProfile, name: string, grade: GradeLevel): Classroom {
+export async function createClassroom(teacher: UserProfile, name: string, grade: GradeLevel): Promise<Classroom> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ classroom: Classroom }>('/api/classes', {
+      method: 'POST',
+      body: JSON.stringify({ name, grade })
+    });
+    return data.classroom;
+  }
   if (teacher.role !== 'teacher') throw new Error('Chỉ tài khoản giáo viên mới được tạo lớp.');
-  const clean = name.trim();
-  if (!clean) throw new Error('Vui lòng nhập tên lớp.');
   const store = loadDemoStore();
   const cls: Classroom = {
     id: `cls-${Date.now()}`,
-    name: clean,
+    name: name.trim(),
     grade,
     joinCode: randomCode(6),
     teacherId: teacher.uid,
@@ -224,22 +308,30 @@ export function createClassroom(teacher: UserProfile, name: string, grade: Grade
   return cls;
 }
 
-/** Deletes a classroom AND cascades cleanup to its assignments and submissions (prevents orphaned data). */
-export function deleteClassroomCascade(teacher: UserProfile, classId: string): void {
-  if (teacher.role !== 'teacher') throw new Error('Không có quyền xóa lớp.');
+export async function deleteClassroomCascade(teacher: UserProfile, classId: string): Promise<void> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    await apiRequest(`/api/classes/${encodeURIComponent(classId)}`, { method: 'DELETE' });
+    return;
+  }
   const store = loadDemoStore();
-  const target = store.classes.find((c) => c.id === classId && c.teacherId === teacher.uid);
-  if (!target) return;
-  const affectedAsgIds = new Set(store.assignments.filter((a) => a.classId === classId).map((a) => a.id));
-  store.classes = store.classes.filter((c) => c.id !== classId);
+  const affected = new Set(store.assignments.filter((a) => a.classId === classId).map((a) => a.id));
+  store.classes = store.classes.filter((c) => !(c.id === classId && c.teacherId === teacher.uid));
   store.assignments = store.assignments.filter((a) => a.classId !== classId);
-  store.submissions = store.submissions.filter((s) => !affectedAsgIds.has(s.assignmentId));
+  store.submissions = store.submissions.filter((s) => !affected.has(s.assignmentId));
   saveDemoStore(store);
 }
 
-export function joinClassroomByCode(student: UserProfile, joinCode: string): Classroom {
+export async function joinClassroomByCode(student: UserProfile, joinCode: string): Promise<Classroom> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ classroom: Classroom }>('/api/classes/join', {
+      method: 'POST',
+      body: JSON.stringify({ joinCode })
+    });
+    return data.classroom;
+  }
   const code = joinCode.trim().toUpperCase();
-  if (!code) throw new Error('Vui lòng nhập mã lớp.');
   const store = loadDemoStore();
   const cls = store.classes.find((c) => c.joinCode === code);
   if (!cls) throw new Error(`Không tìm thấy lớp học với mã "${code}".`);
@@ -258,29 +350,36 @@ export function joinClassroomByCode(student: UserProfile, joinCode: string): Cla
   return cls;
 }
 
-export function listAssignmentsForUser(profile: UserProfile): Assignment[] {
-  const store = loadDemoStore();
-  if (profile.role === 'teacher') {
-    return store.assignments.filter((a) => a.teacherId === profile.uid);
+export async function listAssignmentsForUser(profile: UserProfile): Promise<Assignment[]> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ assignments: Assignment[] }>('/api/assignments');
+    return data.assignments;
   }
-  const myClassIds = new Set(store.classes.filter((c) => c.studentIds.includes(profile.uid)).map((c) => c.id));
-  return store.assignments.filter((a) => myClassIds.has(a.classId));
+  const store = loadDemoStore();
+  if (profile.role === 'teacher') return store.assignments.filter((a) => a.teacherId === profile.uid);
+  const ids = new Set(store.classes.filter((c) => c.studentIds.includes(profile.uid)).map((c) => c.id));
+  return store.assignments.filter((a) => ids.has(a.classId));
 }
 
-export function createAssignment(
+export async function createAssignment(
   teacher: UserProfile,
   payload: Omit<Assignment, 'id' | 'teacherId' | 'teacherName' | 'createdAt'>
-): Assignment {
-  if (teacher.role !== 'teacher') throw new Error('Chỉ giáo viên mới được giao bài.');
+): Promise<Assignment> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ assignment: Assignment }>('/api/assignments', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    return data.assignment;
+  }
   const exp = EXPERIMENTS_INDEX.find((e) => e.id === payload.experimentId);
-  if (!exp) throw new Error('Bài thí nghiệm 3D không hợp lệ.');
-  if (exp.subject !== payload.subject || exp.grade !== payload.grade) {
-    throw new Error('Bài thí nghiệm không khớp với phân môn và khối lớp đã chọn.');
+  if (!exp || exp.subject !== payload.subject || exp.grade !== payload.grade) {
+    throw new Error('Bài thí nghiệm không khớp với phân môn và khối lớp.');
   }
   const dueDate = new Date(payload.dueAt);
   if (Number.isNaN(dueDate.getTime())) throw new Error('Hạn nộp bài không hợp lệ.');
-  if (!payload.classId) throw new Error('Vui lòng chọn lớp nhận bài.');
-
   const store = loadDemoStore();
   const asg: Assignment = {
     ...payload,
@@ -295,26 +394,39 @@ export function createAssignment(
   return asg;
 }
 
-/** Deletes an assignment AND cascades cleanup to its submissions. */
-export function deleteAssignmentCascade(teacher: UserProfile, assignmentId: string): void {
-  if (teacher.role !== 'teacher') throw new Error('Không có quyền xóa bài tập.');
+export async function deleteAssignmentCascade(teacher: UserProfile, assignmentId: string): Promise<void> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    await apiRequest(`/api/assignments/${encodeURIComponent(assignmentId)}`, { method: 'DELETE' });
+    return;
+  }
   const store = loadDemoStore();
   store.assignments = store.assignments.filter((a) => !(a.id === assignmentId && a.teacherId === teacher.uid));
   store.submissions = store.submissions.filter((s) => s.assignmentId !== assignmentId);
   saveDemoStore(store);
 }
 
-export function listSubmissionsForStudent(studentUid: string): Submission[] {
-  const store = loadDemoStore();
-  return store.submissions.filter((s) => s.studentId === studentUid);
+export async function listSubmissionsForStudent(studentUid: string): Promise<Submission[]> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ submissions: Submission[] }>('/api/submissions');
+    return data.submissions;
+  }
+  return loadDemoStore().submissions.filter((s) => s.studentId === studentUid);
 }
 
-export function listSubmissionsForAssignment(assignmentId: string): Submission[] {
-  const store = loadDemoStore();
-  return store.submissions.filter((s) => s.assignmentId === assignmentId);
+export async function listSubmissionsForAssignment(assignmentId: string): Promise<Submission[]> {
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ submissions: Submission[] }>(
+      `/api/submissions?assignmentId=${encodeURIComponent(assignmentId)}`
+    );
+    return data.submissions;
+  }
+  return loadDemoStore().submissions.filter((s) => s.assignmentId === assignmentId);
 }
 
-export function saveStudentSubmission(
+export async function saveStudentSubmission(
   assignment: Assignment,
   student: UserProfile,
   draft: {
@@ -324,20 +436,35 @@ export function saveStudentSubmission(
     report: Submission['report'];
     snapshotDataUrl?: string;
   }
-): Submission {
-  // Never silently drop the 3D snapshot! Reject explicitly if over safety limit.
-  if (draft.snapshotDataUrl && draft.snapshotDataUrl.length > MAX_SNAPSHOT_CHARS) {
-    throw new Error('Ảnh chụp 3D vượt quá giới hạn 350 KB. Hãy chụp lại với khung hình nhỏ hơn.');
+): Promise<Submission> {
+  if (draft.snapshotDataUrl && !draft.snapshotDataUrl.startsWith('/api/uploads/') && draft.snapshotDataUrl.length > MAX_SNAPSHOT_CHARS) {
+    throw new Error('Ảnh chụp 3D vượt quá giới hạn 350 KB.');
+  }
+
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ submission: Submission }>(
+      `/api/submissions/${encodeURIComponent(assignment.id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          status: draft.status,
+          tableValues: draft.tableValues,
+          calcAnswers: draft.calcAnswers,
+          report: draft.report,
+          snapshotDataUrl: draft.snapshotDataUrl ?? ''
+        })
+      }
+    );
+    return data.submission;
   }
 
   const store = loadDemoStore();
   const id = `${assignment.id}_${student.uid}`;
   const existingIdx = store.submissions.findIndex((s) => s.id === id);
-  const existing = existingIdx >= 0 ? store.submissions[existingIdx] : null;
-  if (existing?.status === 'graded') {
-    throw new Error('Bài làm đã được giáo viên chấm điểm nên không thể chỉnh sửa.');
+  if (existingIdx >= 0 && store.submissions[existingIdx].status === 'graded') {
+    throw new Error('Bài làm đã được chấm điểm.');
   }
-
   const now = new Date().toISOString();
   const next: Submission = {
     id,
@@ -354,26 +481,36 @@ export function saveStudentSubmission(
     calcAnswers: draft.calcAnswers,
     report: draft.report,
     snapshotDataUrl: draft.snapshotDataUrl,
-    submittedAt: draft.status === 'submitted' ? now : existing?.submittedAt,
+    submittedAt: draft.status === 'submitted' ? now : store.submissions[existingIdx]?.submittedAt,
     updatedAt: now
   };
-
   if (existingIdx >= 0) store.submissions[existingIdx] = next;
   else store.submissions.push(next);
   saveDemoStore(store);
   return next;
 }
 
-export function gradeStudentSubmission(
+export async function gradeStudentSubmission(
   teacher: UserProfile,
   submissionId: string,
   score: number,
   feedback: string
-): Submission {
-  if (teacher.role !== 'teacher') throw new Error('Chỉ giáo viên mới được chấm điểm.');
+): Promise<Submission> {
   if (Number.isNaN(score) || score < 0 || score > 10) {
-    throw new Error('Điểm số hợp lệ phải nằm trong khoảng từ 0 đến 10.');
+    throw new Error('Điểm số hợp lệ phải nằm trong khoảng 0 đến 10.');
   }
+  const mode = await detectBackendMode();
+  if (mode === 'server-sqlite') {
+    const data = await apiRequest<{ submission: Submission }>(
+      `/api/submissions/${encodeURIComponent(submissionId)}/grade`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ score, feedback })
+      }
+    );
+    return data.submission;
+  }
+  if (teacher.role !== 'teacher') throw new Error('Chỉ giáo viên mới được chấm điểm.');
   const store = loadDemoStore();
   const sub = store.submissions.find((s) => s.id === submissionId);
   if (!sub) throw new Error('Không tìm thấy bài nộp.');

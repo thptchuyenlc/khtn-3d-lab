@@ -29,13 +29,23 @@ function safeFileSlug(input: string): string {
   );
 }
 
-function decodeDataUrl(dataUrl: string): { bytes: Uint8Array; type: 'jpg' | 'png' } | null {
+async function loadSnapshotBytes(
+  snapshotRef: string
+): Promise<{ bytes: Uint8Array; type: 'jpg' | 'png' } | null> {
   try {
-    const comma = dataUrl.indexOf(',');
+    if (snapshotRef.startsWith('/api/uploads/') || snapshotRef.startsWith('http')) {
+      const res = await fetch(snapshotRef, { credentials: 'include' });
+      if (!res.ok) return null;
+      const contentType = res.headers.get('content-type') ?? '';
+      const type: 'jpg' | 'png' = contentType.includes('png') ? 'png' : 'jpg';
+      const buf = await res.arrayBuffer();
+      return { bytes: new Uint8Array(buf), type };
+    }
+    const comma = snapshotRef.indexOf(',');
     if (comma < 0) return null;
-    const header = dataUrl.slice(0, comma).toLowerCase();
+    const header = snapshotRef.slice(0, comma).toLowerCase();
     const type: 'jpg' | 'png' = header.includes('image/png') ? 'png' : 'jpg';
-    const raw = atob(dataUrl.slice(comma + 1));
+    const raw = atob(snapshotRef.slice(comma + 1));
     const bytes = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     return { bytes, type };
@@ -230,7 +240,7 @@ export async function exportReportDocx(params: {
   }
 
   if (submission.snapshotDataUrl) {
-    const decoded = decodeDataUrl(submission.snapshotDataUrl);
+    const decoded = await loadSnapshotBytes(submission.snapshotDataUrl);
     if (decoded) {
       children.push(
         new Paragraph({

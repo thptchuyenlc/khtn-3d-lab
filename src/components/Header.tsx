@@ -7,6 +7,8 @@ import {
   Compass,
   FlaskConical,
   HelpCircle,
+  LogIn,
+  LogOut,
   Menu,
   PlaySquare,
   UserCircle2,
@@ -25,10 +27,12 @@ const NAV_ITEMS = [
 
 export function Header({
   profile,
-  onSwitchRole
+  onOpenAuth,
+  onLogout
 }: {
   profile: UserProfile | null;
-  onSwitchRole: (role: 'student' | 'teacher') => void;
+  onOpenAuth: () => void;
+  onLogout: () => void;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -74,42 +78,41 @@ export function Header({
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <div
-            role="group"
-            aria-label="Chuyển vai trò dùng thử"
-            className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1"
-          >
+          {profile ? (
+            <>
+              <Link
+                to="/assignments"
+                className="inline-flex min-h-[38px] max-w-[210px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                <UserCircle2 className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                <span
+                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-black text-white ${
+                    profile.role === 'teacher' ? 'bg-emerald-700' : 'bg-blue-700'
+                  }`}
+                >
+                  {profile.role === 'teacher' ? 'GV' : 'HS'}
+                </span>
+                <span className="truncate">{profile.displayName}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Đăng xuất"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Đăng xuất</span>
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={() => onSwitchRole('student')}
-              className={`min-h-[30px] rounded-lg px-2.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                profile?.role === 'student'
-                  ? 'bg-blue-700 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              onClick={onOpenAuth}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-blue-700 px-3.5 text-xs font-bold text-white transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
-              Học sinh
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>Đăng nhập</span>
             </button>
-            <button
-              type="button"
-              onClick={() => onSwitchRole('teacher')}
-              className={`min-h-[30px] rounded-lg px-2.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                profile?.role === 'teacher'
-                  ? 'bg-emerald-700 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Giáo viên
-            </button>
-          </div>
-          {profile && (
-            <Link
-              to="/assignments"
-              className="inline-flex min-h-[38px] max-w-[180px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              <UserCircle2 className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-              <span className="truncate">{profile.displayName}</span>
-            </Link>
           )}
         </div>
 
@@ -125,10 +128,7 @@ export function Header({
       </div>
 
       {mobileOpen && (
-        <nav
-          aria-label="Điều hướng di động"
-          className="border-t border-slate-200 bg-white px-4 py-3 shadow-lg lg:hidden"
-        >
+        <nav aria-label="Điều hướng di động" className="border-t border-slate-200 bg-white px-4 py-3 shadow-lg lg:hidden">
           <div className="grid grid-cols-2 gap-2">
             {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
               <NavLink
@@ -148,33 +148,34 @@ export function Header({
             ))}
           </div>
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-            <span className="text-xs font-semibold text-slate-500">Chế độ vai trò:</span>
-            <div className="flex gap-1.5">
+            {profile ? (
+              <>
+                <span className="truncate text-xs font-bold text-slate-700">
+                  {profile.role === 'teacher' ? '[GV]' : '[HS]'} {profile.displayName}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onLogout();
+                    setMobileOpen(false);
+                  }}
+                  className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700"
+                >
+                  Đăng xuất
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
-                  onSwitchRole('student');
+                  onOpenAuth();
                   setMobileOpen(false);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                  profile?.role === 'student' ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-700'
-                }`}
+                className="w-full rounded-xl bg-blue-700 py-2.5 text-xs font-bold text-white"
               >
-                Học sinh
+                Đăng nhập / Đăng ký
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onSwitchRole('teacher');
-                  setMobileOpen(false);
-                }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                  profile?.role === 'teacher' ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'
-                }`}
-              >
-                Giáo viên
-              </button>
-            </div>
+            )}
           </div>
         </nav>
       )}
