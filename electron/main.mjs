@@ -2,7 +2,21 @@ import { app, BrowserWindow, Menu, Tray, clipboard, dialog, ipcMain, nativeImage
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  DEFAULT_DELTA_URL,
+  applyDeltaUpdate,
+  checkDeltaUpdate,
+  markBootHealthy,
+  resolveActiveBundle,
+  rollbackPatch
+} from './deltaUpdater.mjs';
+import {
+  checkShellUpdate,
+  downloadShellUpdate,
+  installShellUpdateNow,
+  isShellUpdaterSupported
+} from './shellUpdater.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,6 +38,9 @@ let tray = null;
 let activeServer = null;
 let serverModule = null;
 let dbModule = null;
+let activeBundle = null;
+let pendingDeltaPlan = null;
+let deltaReadyToRestart = false;
 let isQuitting = false;
 let shownTrayHint = false;
 let lanToggleLock = false;
@@ -31,14 +48,13 @@ let lanToggleLock = false;
 function getPaths() {
   const appRoot = app.getAppPath();
   const userDataDir = app.getPath('userData');
-  const distDir = path.join(appRoot, 'dist');
   const dataDir = app.isPackaged ? path.join(userDataDir, 'data') : path.join(appRoot, 'data');
   const backupsDir = app.isPackaged ? path.join(userDataDir, 'backups') : path.join(appRoot, 'backups');
   const envFile = app.isPackaged ? path.join(userDataDir, '.env') : path.join(appRoot, '.env');
   const settingsFile = path.join(userDataDir, 'desktop-settings.json');
   const iconPng = path.join(appRoot, 'build', 'icon.png');
   const trayPng = path.join(appRoot, 'build', 'tray.png');
-  return { appRoot, userDataDir, distDir, dataDir, backupsDir, envFile, settingsFile, iconPng, trayPng };
+  return { appRoot, userDataDir, dataDir, backupsDir, envFile, settingsFile, iconPng, trayPng };
 }
 
 function generateInviteCode() {
@@ -68,12 +84,15 @@ function loadSettings(settingsFile) {
   try {
     if (fs.existsSync(settingsFile)) {
       const parsed = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
-      return { lanEnabled: typeof parsed.lanEnabled === 'boolean' ? parsed.lanEnabled : true };
+      return {
+        lanEnabled: typeof parsed.lanEnabled === 'boolean' ? parsed.lanEnabled : true,
+        updateUrl: typeof parsed.updateUrl === 'string' && parsed.updateUrl.trim() ? parsed.updateUrl.trim() : DEFAULT_DELTA_URL
+      };
     }
   } catch {
     // ignore corrupted settings
   }
-  return { lanEnabled: true };
+  return { lanEnabled: true, updateUrl: DEFAULT_DELTA_URL };
 }
 
 function saveSettings(settingsFile, settings) {
@@ -85,7 +104,7 @@ function saveSettings(settingsFile, settings) {
   }
 }
 
-let desktopSettings = { lanEnabled: true };
+let desktopSettings = { lanEnabled: true, updateUrl: DEFAULT_DELTA_URL };
 
 function buildStatusPayload() {
   const paths = getPaths();
@@ -99,7 +118,28 @@ function buildStatusPayload() {
     envFile: paths.envFile,
     teacherInviteCode: activeServer?.teacherInviteCode ?? '',
     appVersion: app.getVersion(),
+    contentVersion: activeBundle?.contentVersion ?? app.getVersion(),
+    isPatched: Boolean(activeBundle?.isPatched),
     isPackaged: app.isPackaged
+  };
+}
+
+function buildUpdateStatePayload() {
+  const cap = isShellUpdaterSupported();
+  const status = buildStatusPayload();
+  const primaryLan = status.lanUrls[0] || status.localUrl;
+  return {
+    shellVersion: app.getVersion(),
+    contentVersion: activeBundle?.contentVersion ?? app.getVersion(),
+    isPatched: Boolean(activeBundle?.isPatched),
+    isPortable: cap.isPortable,
+    isPackaged: app.isPackaged,
+    shellUpdaterSupported: cap.supported,
+    shellUpdaterReason: cap.reason || '',
+    updateUrl: desktopSettings.updateUrl || DEFAULT_DELTA_URL,
+    defaultUpdateUrl: DEFAULT_DELTA_URL,
+    localServerUpdateUrl: `${primaryLan}/updates`,
+    deltaReadyToRestart
   };
 }
 
@@ -110,6 +150,19 @@ function broadcastStatus() {
   }
   refreshTrayMenu();
   refreshAppMenu();
+}
+
+function sendUpdateProgress(progress) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('updater:progress', progress);
+  }
+}
+
+function openUpdatesModalInRenderer() {
+  showMainWindow();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('desktop:open-updates');
+  }
 }
 
 function isSafeExternalUrl(rawUrl) {
@@ -172,7 +225,6 @@ async function switchLanMode(enabled) {
     desktopSettings.lanEnabled = activeServer.lanEnabled;
     saveSettings(paths.settingsFile, desktopSettings);
 
-    // If port had to change unexpectedly, reload window onto new localUrl
     if (mainWindow && !mainWindow.isDestroyed()) {
       const current = mainWindow.webContents.getURL();
       if (current && !current.startsWith(activeServer.localUrl)) {
@@ -204,8 +256,8 @@ function refreshTrayMenu() {
   const primaryLan = status.lanUrls[0] || '';
   tray.setToolTip(
     status.lanEnabled && primaryLan
-      ? `KhoaHoc3D THCS — LAN: ${primaryLan}`
-      : `KhoaHoc3D THCS — Offline (${status.localUrl})`
+      ? `KhoaHoc3D THCS v${status.contentVersion} — LAN: ${primaryLan}`
+      : `KhoaHoc3D THCS v${status.contentVersion} — Offline (${status.localUrl})`
   );
 
   const menu = Menu.buildFromTemplate([
@@ -213,7 +265,7 @@ function refreshTrayMenu() {
     {
       label: status.lanEnabled
         ? `Chế độ LAN: ĐANG BẬT (${primaryLan || `cổng ${status.port}`})`
-        : `Chế độ LAN: Đang tắt (chỉ máy này)`,
+        : 'Chế độ LAN: Đang tắt (chỉ máy này)',
       enabled: false
     },
     { type: 'separator' },
@@ -235,11 +287,15 @@ function refreshTrayMenu() {
       : []),
     { type: 'separator' },
     {
+      label: 'Kiểm tra cập nhật (Delta / .exe)...',
+      click: () => openUpdatesModalInRenderer()
+    },
+    {
       label: 'Sao lưu CSDL SQLite ngay',
       click: () => {
         const res = runBackupNow();
         if (res.ok) {
-          shell.openPath(res.targetDir);
+          void shell.openPath(res.targetDir);
           if (process.platform === 'win32') {
             tray?.displayBalloon({
               title: 'Sao lưu SQLite thành công',
@@ -357,14 +413,20 @@ function refreshAppMenu() {
       label: 'Trợ giúp',
       submenu: [
         {
+          label: 'Kiểm tra cập nhật (Delta / .exe)...',
+          click: () => openUpdatesModalInRenderer()
+        },
+        { type: 'separator' },
+        {
           label: 'Giới thiệu KhoaHoc3D THCS Desktop',
           click: () => {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
               title: 'KhoaHoc3D THCS Desktop',
-              message: `KhoaHoc3D THCS Desktop v${status.appVersion}`,
+              message: `KhoaHoc3D THCS Desktop — Nội dung v${status.contentVersion} (Vỏ .exe v${status.appVersion})`,
               detail: [
                 'Phòng thí nghiệm Khoa học tự nhiên 3D lớp 6–9 (Vật lí · Hóa học · Sinh học).',
+                `Bản vá Delta: ${status.isPatched ? 'Đang hoạt động' : 'Bản gốc theo bộ cài'}`,
                 `Địa chỉ nội bộ: ${status.localUrl}`,
                 `Chế độ LAN: ${status.lanEnabled ? status.lanUrls.join(', ') || 'Đang bật' : 'Đang tắt'}`,
                 `Thư mục CSDL SQLite: ${status.dataDir}`
@@ -392,7 +454,7 @@ function createTray() {
 }
 
 function createMainWindow(startUrl) {
-  const { iconPng } = getPaths();
+  const { iconPng, userDataDir } = getPaths();
   mainWindow = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -415,7 +477,10 @@ function createMainWindow(startUrl) {
     mainWindow?.show();
   });
 
-  // Security: open external links in default browser instead of inside Electron
+  mainWindow.webContents.once('did-finish-load', () => {
+    markBootHealthy(userDataDir);
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isSafeExternalUrl(url)) {
       void shell.openExternal(url);
@@ -470,6 +535,149 @@ function registerIpcHandlers() {
       await shell.openExternal(url);
     }
   });
+
+  // Dual-tier Updater IPC handlers
+  ipcMain.handle('updater:get-state', () => buildUpdateStatePayload());
+
+  ipcMain.handle('updater:set-url', (_event, rawUrl) => {
+    const trimmed = String(rawUrl || '').trim().replace(/\/+$/, '');
+    const nextUrl = trimmed || DEFAULT_DELTA_URL;
+    const parsed = new URL(nextUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('URL cập nhật phải bắt đầu bằng https:// hoặc http://');
+    }
+    const { settingsFile } = getPaths();
+    desktopSettings.updateUrl = nextUrl;
+    saveSettings(settingsFile, desktopSettings);
+    return buildUpdateStatePayload();
+  });
+
+  ipcMain.handle('updater:check', async () => {
+    const { userDataDir } = getPaths();
+    pendingDeltaPlan = null;
+    const result = {
+      checkedAt: new Date().toISOString(),
+      delta: null,
+      deltaError: null,
+      shell: null,
+      shellError: null
+    };
+
+    try {
+      const plan = await checkDeltaUpdate({
+        updateBaseUrl: desktopSettings.updateUrl || DEFAULT_DELTA_URL,
+        currentContentVersion: activeBundle?.contentVersion ?? app.getVersion(),
+        shellVersion: app.getVersion(),
+        activeDistDir: activeBundle.distDir,
+        activeServerDir: activeBundle.serverDir,
+        userDataDir
+      });
+      if (plan.hasUpdate && !plan.requiresShellUpdate) {
+        pendingDeltaPlan = plan;
+      }
+      // Strip raw signedManifest blob before sending lightweight summary to renderer
+      const { signedManifest: _omit, ...publicPlan } = plan;
+      result.delta = publicPlan;
+    } catch (err) {
+      result.deltaError = err instanceof Error ? err.message : String(err);
+    }
+
+    try {
+      result.shell = await checkShellUpdate({ customGenericUrl: desktopSettings.updateUrl });
+    } catch (err) {
+      result.shellError = err instanceof Error ? err.message : String(err);
+    }
+
+    return result;
+  });
+
+  ipcMain.handle('updater:apply-delta', async () => {
+    if (!pendingDeltaPlan) {
+      throw new Error('Chưa có bản cập nhật Delta nào sẵn sàng. Hãy bấm "Kiểm tra cập nhật" trước.');
+    }
+    const { userDataDir } = getPaths();
+    const res = await applyDeltaUpdate({
+      plan: pendingDeltaPlan,
+      userDataDir,
+      activeDistDir: activeBundle.distDir,
+      activeServerDir: activeBundle.serverDir,
+      onProgress: sendUpdateProgress
+    });
+    deltaReadyToRestart = true;
+    return res;
+  });
+
+  ipcMain.handle('updater:download-shell', async () => {
+    return await downloadShellUpdate(sendUpdateProgress);
+  });
+
+  ipcMain.handle('updater:install-restart', async (_event, mode) => {
+    isQuitting = true;
+    if (activeServer) {
+      try {
+        await activeServer.stop();
+      } catch {
+        // ignore
+      }
+      activeServer = null;
+    }
+    try {
+      dbModule?.closeDatabase();
+    } catch {
+      // ignore
+    }
+
+    if (mode === 'shell') {
+      installShellUpdateNow();
+      return;
+    }
+    app.relaunch();
+    app.exit(0);
+  });
+
+  ipcMain.handle('updater:rollback-delta', async () => {
+    const { userDataDir } = getPaths();
+    rollbackPatch(userDataDir);
+    isQuitting = true;
+    if (activeServer) {
+      try {
+        await activeServer.stop();
+      } catch {
+        // ignore
+      }
+      activeServer = null;
+    }
+    try {
+      dbModule?.closeDatabase();
+    } catch {
+      // ignore
+    }
+    app.relaunch();
+    app.exit(0);
+  });
+}
+
+async function bootServerFromBundle(bundle, paths) {
+  process.env.DATA_DIR = paths.dataDir;
+  process.env.DIST_DIR = bundle.distDir;
+  const envList = [paths.envFile];
+  if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    envList.unshift(path.join(process.env.PORTABLE_EXECUTABLE_DIR, '.env'));
+  }
+  process.env.KHOAHOC_ENV_PATHS = envList.join(path.delimiter);
+
+  const serverEntry = pathToFileURL(path.join(bundle.serverDir, 'index.mjs')).href;
+  const dbEntry = pathToFileURL(path.join(bundle.serverDir, 'db.mjs')).href;
+  serverModule = await import(serverEntry);
+  dbModule = await import(dbEntry);
+
+  activeServer = await serverModule.startAppServer({
+    host: desktopSettings.lanEnabled ? '0.0.0.0' : '127.0.0.1',
+    port: Number(process.env.PORT || 3800),
+    autoPort: true,
+    desktop: true,
+    quiet: true
+  });
 }
 
 app.on('second-instance', () => {
@@ -518,44 +726,51 @@ app.whenReady().then(async () => {
     desktopSettings = loadSettings(paths.settingsFile);
     ensureUserEnvFile(paths.envFile);
 
-    // Inject runtime paths BEFORE dynamically importing the shared backend
-    process.env.DATA_DIR = paths.dataDir;
-    process.env.DIST_DIR = paths.distDir;
-    const envList = [paths.envFile];
-    if (process.env.PORTABLE_EXECUTABLE_DIR) {
-      envList.unshift(path.join(process.env.PORTABLE_EXECUTABLE_DIR, '.env'));
-    }
-    process.env.KHOAHOC_ENV_PATHS = envList.join(path.delimiter);
-
-    serverModule = await import('../server/index.mjs');
-    dbModule = await import('../server/db.mjs');
-
-    activeServer = await serverModule.startAppServer({
-      host: desktopSettings.lanEnabled ? '0.0.0.0' : '127.0.0.1',
-      port: Number(process.env.PORT || 3800),
-      autoPort: true,
-      desktop: true,
-      quiet: true
+    activeBundle = resolveActiveBundle({
+      appRoot: paths.appRoot,
+      userDataDir: paths.userDataDir,
+      shellVersion: app.getVersion()
     });
+
+    try {
+      await bootServerFromBundle(activeBundle, paths);
+    } catch (bootErr) {
+      if (activeBundle.isPatched) {
+        // Automatic rollback to built-in app.asar if a patched bundle fails to start
+        rollbackPatch(paths.userDataDir);
+        activeBundle = {
+          isPatched: false,
+          contentVersion: app.getVersion(),
+          distDir: path.join(paths.appRoot, 'dist'),
+          serverDir: path.join(paths.appRoot, 'server'),
+          releaseDir: null
+        };
+        await bootServerFromBundle(activeBundle, paths);
+      } else {
+        throw bootErr;
+      }
+    }
 
     registerIpcHandlers();
     createTray();
     refreshAppMenu();
     createMainWindow(activeServer.localUrl);
 
-    // Optional smoke-test hook for automated Desktop verification
     if (process.env.KH3D_SMOKE_TEST === '1') {
       mainWindow.webContents.once('did-finish-load', async () => {
         try {
           const title = await mainWindow.webContents.executeJavaScript('document.title');
-          const hasBridge = await mainWindow.webContents.executeJavaScript('Boolean(window.khoahocDesktop && window.khoahocDesktop.isDesktop)');
+          const hasBridge = await mainWindow.webContents.executeJavaScript(
+            'Boolean(window.khoahocDesktop && typeof window.khoahocDesktop.checkForUpdates === "function")'
+          );
           const rootLen = await mainWindow.webContents.executeJavaScript('(document.getElementById("root")?.innerText || "").length');
           const result = {
             ok: true,
             title,
             hasBridge,
             rootLen,
-            status: buildStatusPayload()
+            status: buildStatusPayload(),
+            updateState: buildUpdateStatePayload()
           };
           const outFile = process.env.KH3D_SMOKE_OUT;
           if (outFile) fs.writeFileSync(outFile, JSON.stringify(result, null, 2), 'utf8');

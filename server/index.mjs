@@ -728,12 +728,102 @@ function serveStatic(req, res, url) {
   fs.createReadStream(target).pipe(res);
 }
 
+function serveUpdates(req, res, url) {
+  const method = req.method || 'GET';
+  if (method !== 'GET' && method !== 'HEAD') {
+    res.writeHead(405, SECURITY_HEADERS);
+    res.end('Method Not Allowed');
+    return;
+  }
+
+  const sub = url.pathname.slice('/updates/'.length);
+  let targetPath = '';
+  let contentType = 'application/octet-stream';
+  let cacheControl = 'no-store';
+
+  if (sub === 'delta-manifest.json') {
+    targetPath = path.join(CONFIG.updatesDir, 'delta-manifest.json');
+    contentType = 'application/json; charset=utf-8';
+  } else if (sub.startsWith('blobs/')) {
+    const blobName = sub.slice('blobs/'.length);
+    if (!/^[a-f0-9]{64}\.gz$/.test(blobName)) {
+      res.writeHead(400, SECURITY_HEADERS);
+      res.end('Invalid blob name');
+      return;
+    }
+    targetPath = path.join(CONFIG.updatesDir, 'blobs', blobName);
+    contentType = 'application/gzip';
+    cacheControl = 'public, max-age=31536000, immutable';
+  } else if (/^[a-zA-Z0-9._-]+\.(yml|exe|blockmap)$/.test(sub)) {
+    targetPath = path.join(CONFIG.updatesDir, sub);
+    contentType = sub.endsWith('.yml') ? 'text/yaml; charset=utf-8' : 'application/octet-stream';
+    cacheControl = sub.endsWith('.yml') ? 'no-store' : 'public, max-age=86400';
+  } else {
+    res.writeHead(404, SECURITY_HEADERS);
+    res.end('Not Found');
+    return;
+  }
+
+  if (!fs.existsSync(targetPath) || !fs.statSync(targetPath).isFile()) {
+    res.writeHead(404, SECURITY_HEADERS);
+    res.end('Update asset not found');
+    return;
+  }
+
+  const stat = fs.statSync(targetPath);
+  const total = stat.size;
+  const rangeHeader = req.headers.range;
+
+  // Support HTTP Byte-Range requests for differential .blockmap updates over LAN
+  if (rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader)) {
+    const [startStr, endStr] = rangeHeader.replace('bytes=', '').split('-');
+    const start = startStr ? Number(startStr) : Math.max(0, total - Number(endStr));
+    const end = endStr ? Math.min(total - 1, Number(endStr)) : total - 1;
+    if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
+      res.writeHead(416, { ...SECURITY_HEADERS, 'Content-Range': `bytes */${total}` });
+      res.end();
+      return;
+    }
+    res.writeHead(206, {
+      ...SECURITY_HEADERS,
+      'Content-Type': contentType,
+      'Cache-Control': cacheControl,
+      'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${start}-${end}/${total}`,
+      'Content-Length': String(end - start + 1)
+    });
+    if (method === 'HEAD') {
+      res.end();
+      return;
+    }
+    fs.createReadStream(targetPath, { start, end }).pipe(res);
+    return;
+  }
+
+  res.writeHead(200, {
+    ...SECURITY_HEADERS,
+    'Content-Type': contentType,
+    'Cache-Control': cacheControl,
+    'Accept-Ranges': 'bytes',
+    'Content-Length': String(total)
+  });
+  if (method === 'HEAD') {
+    res.end();
+    return;
+  }
+  fs.createReadStream(targetPath).pipe(res);
+}
+
 export function createHttpServer(runtimeInfo) {
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
       if (url.pathname.startsWith('/api/')) {
         await handleApi(req, res, url, runtimeInfo);
+        return;
+      }
+      if (url.pathname.startsWith('/updates/')) {
+        serveUpdates(req, res, url);
         return;
       }
       serveStatic(req, res, url);

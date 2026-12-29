@@ -51,6 +51,7 @@ export const CONFIG = {
   host: process.env.HOST || '0.0.0.0',
   dataDir: path.resolve(ROOT_DIR, process.env.DATA_DIR || 'data'),
   distDir: process.env.DIST_DIR ? path.resolve(process.env.DIST_DIR) : path.join(ROOT_DIR, 'dist'),
+  updatesDir: process.env.UPDATES_DIR ? path.resolve(process.env.UPDATES_DIR) : path.join(ROOT_DIR, 'updates-publish'),
   teacherInviteCode: (process.env.TEACHER_INVITE_CODE || 'GV-KHTN2026').trim(),
   openRouterKey: (process.env.OPENROUTER_API_KEY || '').trim(),
   openRouterModel: (process.env.OPENROUTER_MODEL || 'deepseek/deepseek-chat-v3-0324').trim(),

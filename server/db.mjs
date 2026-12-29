@@ -94,6 +94,50 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_submissions_student ON submissions(student_id);
 `);
 
+/**
+ * Incremental SQLite schema migration runner.
+ * Whenever SCHEMA_VERSION increases in future app updates, the database is
+ * backed up automatically before applying ALTER TABLE / CREATE TABLE changes.
+ */
+const SCHEMA_VERSION = 1;
+const MIGRATIONS = [
+  // Example for future version 2:
+  // { version: 2, run: (database) => database.exec('ALTER TABLE assignments ADD COLUMN ...;') }
+];
+
+function runSchemaMigrations() {
+  const current = Number(db.prepare('PRAGMA user_version').get()?.user_version ?? 0);
+  if (current === 0) {
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    return;
+  }
+  if (current >= SCHEMA_VERSION) return;
+
+  // Auto-backup live database before modifying schema
+  try {
+    const preMigDir = path.join(CONFIG.dataDir, 'pre-migration-backups');
+    backupDatabase(preMigDir);
+  } catch {
+    // non-fatal if directory read-only
+  }
+
+  for (const mig of MIGRATIONS) {
+    if (mig.version > current && mig.version <= SCHEMA_VERSION) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        mig.run(db);
+        db.exec(`PRAGMA user_version = ${mig.version}`);
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    }
+  }
+}
+
+runSchemaMigrations();
+
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');

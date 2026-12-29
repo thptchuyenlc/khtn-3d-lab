@@ -39,11 +39,13 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [desktopStatus, setDesktopStatus] = useState<DesktopServerStatus | null>(null);
   const [desktopLanOpen, setDesktopLanOpen] = useState(false);
+  const [desktopTab, setDesktopTab] = useState<'lan' | 'updates'>('lan');
 
   useEffect(() => {
     let alive = true;
     const desktop = window.khoahocDesktop;
     let unsubscribe: (() => void) | undefined;
+    let unsubOpenUpdates: (() => void) | undefined;
     if (desktop?.isDesktop) {
       desktop
         .getServerStatus()
@@ -55,6 +57,12 @@ export default function App() {
         });
       unsubscribe = desktop.onStatusChanged((st) => {
         if (alive) setDesktopStatus(st);
+      });
+      unsubOpenUpdates = desktop.onOpenUpdatesPanel(() => {
+        if (alive) {
+          setDesktopTab('updates');
+          setDesktopLanOpen(true);
+        }
       });
     }
     fetchCurrentUser()
@@ -71,6 +79,7 @@ export default function App() {
     return () => {
       alive = false;
       unsubscribe?.();
+      unsubOpenUpdates?.();
     };
   }, []);
 
@@ -92,7 +101,10 @@ export default function App() {
           onOpenAuth={() => setAuthOpen(true)}
           onLogout={() => void handleLogout()}
           desktopStatus={desktopStatus}
-          onOpenDesktopLan={() => setDesktopLanOpen(true)}
+          onOpenDesktopLan={() => {
+            setDesktopTab('lan');
+            setDesktopLanOpen(true);
+          }}
         />
         <div className="min-h-0 flex-1 overflow-hidden">
           <ErrorBoundary scopeLabel="ứng dụng">
@@ -132,6 +144,7 @@ export default function App() {
           <Suspense fallback={null}>
             <DesktopLanModal
               open={desktopLanOpen}
+              initialTab={desktopTab}
               status={desktopStatus}
               onClose={() => setDesktopLanOpen(false)}
               onStatusUpdated={(next) => setDesktopStatus(next)}

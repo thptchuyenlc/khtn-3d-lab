@@ -17,10 +17,15 @@ Nền tảng học tập và phòng thí nghiệm 3D tương tác môn **Khoa h�
 Ứng dụng được đóng gói bằng **Electron** tích hợp sẵn **Node.js 24 + `node:sqlite`** bên trong file `.exe` (mang sang máy tính Windows khác chạy offline ngay không cần cài Node.js):
 - **Bảng điều khiển LAN & Mã QR ngay trong thanh tiêu đề:** bật/tắt chia sẻ Wi-Fi LAN cho học sinh trong lớp, tự tạo mã QR offline để học sinh quét vào ngay.
 - **Chạy nền System Tray:** khi chế độ LAN đang bật, bấm `X` đóng cửa sổ sẽ tự thu nhỏ xuống khay hệ thống để không ngắt kết nối của học sinh; nhấp chuột phải biểu tượng ở khay hệ thống để sao lưu SQLite hoặc thoát hoàn toàn.
-- **Lệnh chạy thử & đóng gói `.exe`:**
+- **Cập nhật 2 tầng chỉ tải phần mới ([UPDATE_GUIDE.md](./UPDATE_GUIDE.md)):**
+  - *Tầng 1 (Delta ký số Ed25519 + SHA-256):* máy con chỉ tải đúng tệp đổi hash (~20–500 KB) từ GitHub hoặc thẳng máy chủ LAN (`/updates/`), tự rollback nếu lỗi.
+  - *Tầng 2 (`.blockmap` Differential):* khi nâng cấp vỏ Electron, bản Setup `.exe` chỉ tải các block byte thay đổi từ GitHub Releases.
+- **Lệnh chạy thử, đóng gói `.exe` & phát hành Delta:**
   ```bash
-  npm run desktop:dev    # Chạy ứng dụng Desktop ở chế độ phát triển
-  npm run desktop:build  # Đóng gói release/KhoaHoc3D-THCS-Setup-1.0.0.exe và Portable .exe
+  npm run desktop:dev            # Chạy ứng dụng Desktop ở chế độ phát triển
+  npm run desktop:build          # Đóng gói release/KhoaHoc3D-THCS-Setup-*.exe và Portable .exe
+  npm run release:delta          # Đóng gói bản vá Delta nội bộ cho máy chủ LAN (/updates/)
+  npm run release:publish-delta  # Đóng gói & đẩy bản vá Delta lên nhánh GitHub "updates"
   ```
 
 ## Tự dựng máy chủ trên máy tính Windows (LAN + Cloudflare Tunnel)

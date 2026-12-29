@@ -5,12 +5,14 @@ node_modules/
 dist/
 dist-ssr/
 release/
+updates-publish/
 *.tsbuildinfo
 
-# Local environment files (NEVER commit secrets!)
+# Local environment files & signing keys (NEVER commit secrets!)
 .env
 .env.local
 .env.*.local
+keys/
 
 # Self-hosted SQLite database, student uploads & backups
 data/
