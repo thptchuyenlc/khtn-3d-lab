@@ -13,6 +13,16 @@ Nền tảng học tập và phòng thí nghiệm 3D tương tác môn **Khoa h�
 - **Lớp học, Giao bài & Chấm điểm 3D:** làm bài chia đôi màn hình, chụp ảnh 3D JPEG trực tiếp, xuất báo cáo Word (`.docx`), hoạt động với **máy chủ tự vận hành Node.js + SQLite nội bộ** (đăng nhập `HttpOnly` cookie, lưu bài và ảnh thật trên máy chủ) hoặc fallback Chế độ Demo cục bộ khi deploy tĩnh.
 - **Gia sư AI tích hợp** (`/api/ai-chat`) với rate-limit, tra cứu ngữ cảnh bài học phía server và fallback cục bộ khi chưa cấu hình API key.
 
+## Ứng dụng Desktop Windows (`.exe` độc lập — Offline & Lớp học LAN)
+Ứng dụng được đóng gói bằng **Electron** tích hợp sẵn **Node.js 24 + `node:sqlite`** bên trong file `.exe` (mang sang máy tính Windows khác chạy offline ngay không cần cài Node.js):
+- **Bảng điều khiển LAN & Mã QR ngay trong thanh tiêu đề:** bật/tắt chia sẻ Wi-Fi LAN cho học sinh trong lớp, tự tạo mã QR offline để học sinh quét vào ngay.
+- **Chạy nền System Tray:** khi chế độ LAN đang bật, bấm `X` đóng cửa sổ sẽ tự thu nhỏ xuống khay hệ thống để không ngắt kết nối của học sinh; nhấp chuột phải biểu tượng ở khay hệ thống để sao lưu SQLite hoặc thoát hoàn toàn.
+- **Lệnh chạy thử & đóng gói `.exe`:**
+  ```bash
+  npm run desktop:dev    # Chạy ứng dụng Desktop ở chế độ phát triển
+  npm run desktop:build  # Đóng gói release/KhoaHoc3D-THCS-Setup-1.0.0.exe và Portable .exe
+  ```
+
 ## Tự dựng máy chủ trên máy tính Windows (LAN + Cloudflare Tunnel)
 Xem hướng dẫn chi tiết tại [SELF_HOSTING.md](./SELF_HOSTING.md):
 - **Chạy mạng LAN / Wi-Fi lớp học:** nhấp đúp `start-lan-server.bat` hoặc chạy `npm start` (mặc định cổng `3800`).

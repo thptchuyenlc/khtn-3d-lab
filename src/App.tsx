@@ -9,7 +9,12 @@ import {
   quickDemoLogin,
   type BackendMode
 } from './services/authAndStore';
+import type { DesktopServerStatus } from './types/desktop';
 import type { UserProfile } from './types/science';
+
+const DesktopLanModal = lazy(() =>
+  import('./components/DesktopLanModal').then((m) => ({ default: m.DesktopLanModal }))
+);
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const LabPage = lazy(() => import('./pages/LabPage'));
@@ -32,9 +37,26 @@ export default function App() {
   const [backendMode, setBackendMode] = useState<BackendMode>('local-demo');
   const [authReady, setAuthReady] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [desktopStatus, setDesktopStatus] = useState<DesktopServerStatus | null>(null);
+  const [desktopLanOpen, setDesktopLanOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
+    const desktop = window.khoahocDesktop;
+    let unsubscribe: (() => void) | undefined;
+    if (desktop?.isDesktop) {
+      desktop
+        .getServerStatus()
+        .then((st) => {
+          if (alive) setDesktopStatus(st);
+        })
+        .catch(() => {
+          // ignore
+        });
+      unsubscribe = desktop.onStatusChanged((st) => {
+        if (alive) setDesktopStatus(st);
+      });
+    }
     fetchCurrentUser()
       .then(({ user, mode }) => {
         if (alive) {
@@ -48,6 +70,7 @@ export default function App() {
       });
     return () => {
       alive = false;
+      unsubscribe?.();
     };
   }, []);
 
@@ -68,6 +91,8 @@ export default function App() {
           profile={profile}
           onOpenAuth={() => setAuthOpen(true)}
           onLogout={() => void handleLogout()}
+          desktopStatus={desktopStatus}
+          onOpenDesktopLan={() => setDesktopLanOpen(true)}
         />
         <div className="min-h-0 flex-1 overflow-hidden">
           <ErrorBoundary scopeLabel="ứng dụng">
@@ -103,6 +128,16 @@ export default function App() {
           onClose={() => setAuthOpen(false)}
           onSuccess={(user) => setProfile(user)}
         />
+        {desktopLanOpen && (
+          <Suspense fallback={null}>
+            <DesktopLanModal
+              open={desktopLanOpen}
+              status={desktopStatus}
+              onClose={() => setDesktopLanOpen(false)}
+              onStatusUpdated={(next) => setDesktopStatus(next)}
+            />
+          </Suspense>
+        )}
       </div>
     </BrowserRouter>
   );

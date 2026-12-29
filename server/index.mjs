@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { CONFIG } from './env.mjs';
 import {
   DB_PATH,
@@ -241,7 +242,7 @@ function saveSnapshotFromDataUrl(dataUrl, oldFile) {
   return filename;
 }
 
-function listLanIpv4() {
+export function listLanIpv4() {
   const nets = os.networkInterfaces();
   const ips = [];
   for (const list of Object.values(nets)) {
@@ -252,7 +253,7 @@ function listLanIpv4() {
   return ips;
 }
 
-async function handleApi(req, res, url) {
+async function handleApi(req, res, url, runtimeInfo) {
   const method = req.method || 'GET';
   const pathname = url.pathname;
   const cookies = parseCookies(req);
@@ -261,12 +262,17 @@ async function handleApi(req, res, url) {
 
   // Health & Server Info
   if (method === 'GET' && pathname === '/api/health') {
+    const activePort = runtimeInfo?.port ?? CONFIG.port;
+    const lanEnabled = runtimeInfo ? runtimeInfo.host !== '127.0.0.1' && runtimeInfo.host !== 'localhost' : true;
     return sendJson(res, 200, {
       ok: true,
       app: 'khoahoc3d-thcs',
       mode: 'self-hosted-sqlite',
+      desktop: Boolean(runtimeInfo?.desktop),
+      lanEnabled,
+      port: activePort,
       aiConfigured: Boolean(CONFIG.openRouterKey),
-      lanUrls: listLanIpv4().map((ip) => `http://${ip}:${CONFIG.port}`),
+      lanUrls: lanEnabled ? listLanIpv4().map((ip) => `http://${ip}:${activePort}`) : [],
       time: new Date().toISOString()
     });
   }
@@ -722,27 +728,29 @@ function serveStatic(req, res, url) {
   fs.createReadStream(target).pipe(res);
 }
 
-const server = http.createServer(async (req, res) => {
-  try {
-    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    if (url.pathname.startsWith('/api/')) {
-      await handleApi(req, res, url);
-      return;
+export function createHttpServer(runtimeInfo) {
+  return http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      if (url.pathname.startsWith('/api/')) {
+        await handleApi(req, res, url, runtimeInfo);
+        return;
+      }
+      serveStatic(req, res, url);
+    } catch (err) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      const message = err instanceof Error ? err.message : 'Lỗi máy chủ nội bộ.';
+      if (!res.headersSent) {
+        sendJson(res, status, { error: message });
+      }
     }
-    serveStatic(req, res, url);
-  } catch (err) {
-    const status = typeof err?.status === 'number' ? err.status : 500;
-    const message = err instanceof Error ? err.message : 'Lỗi máy chủ nội bộ.';
-    if (!res.headersSent) {
-      sendJson(res, status, { error: message });
-    }
-  }
-});
+  });
+}
 
 function isPortOccupiedOnLoopback(port) {
   return new Promise((resolve) => {
     const socket = net.createConnection({ host: '127.0.0.1', port });
-    socket.setTimeout(400);
+    socket.setTimeout(350);
     socket.once('connect', () => {
       socket.destroy();
       resolve(true);
@@ -758,23 +766,71 @@ function isPortOccupiedOnLoopback(port) {
   });
 }
 
-async function startServer() {
-  if (await isPortOccupiedOnLoopback(CONFIG.port)) {
-    console.error(
-      `\n[LOI] Cong ${CONFIG.port} dang duoc ung dung khac su dung tren 127.0.0.1.\n` +
-        `      Hay doi PORT (vi du PORT=3801) trong file .env hoac dung tien trinh dang chiem cong nay.\n`
+function listenOnce(server, port, host) {
+  return new Promise((resolve, reject) => {
+    const onError = (err) => {
+      server.removeListener('listening', onListening);
+      reject(err);
+    };
+    const onListening = () => {
+      server.removeListener('error', onError);
+      const addr = server.address();
+      resolve(typeof addr === 'object' && addr ? addr.port : port);
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(port, host);
+  });
+}
+
+/**
+ * Starts the KhoaHoc3D HTTP + SQLite server.
+ * Used by both CLI (`node server/index.mjs`) and the Electron Desktop main process.
+ */
+export async function startAppServer(options = {}) {
+  const host = options.host ?? CONFIG.host;
+  const preferredPort = Number(options.port ?? CONFIG.port);
+  const autoPort = Boolean(options.autoPort);
+  const desktop = Boolean(options.desktop);
+  const quiet = Boolean(options.quiet);
+
+  let chosenPort = preferredPort;
+  if (autoPort) {
+    let found = null;
+    for (let p = preferredPort; p < preferredPort + 20; p++) {
+      if (!(await isPortOccupiedOnLoopback(p))) {
+        found = p;
+        break;
+      }
+    }
+    chosenPort = found ?? 0;
+  } else if (await isPortOccupiedOnLoopback(preferredPort)) {
+    throw Object.assign(
+      new Error(
+        `Cong ${preferredPort} dang duoc ung dung khac su dung tren 127.0.0.1. Hay doi PORT (vi du PORT=3801) trong file .env hoac dung tien trinh dang chiem cong nay.`
+      ),
+      { code: 'EADDRINUSE' }
     );
-    process.exit(1);
   }
 
-  server.listen(CONFIG.port, CONFIG.host, () => {
-    const lanIps = listLanIpv4();
+  const runtimeInfo = { host, port: chosenPort, desktop };
+  const server = createHttpServer(runtimeInfo);
+  const actualPort = await listenOnce(server, chosenPort, host);
+  runtimeInfo.port = actualPort;
+
+  const lanEnabled = host !== '127.0.0.1' && host !== 'localhost';
+  const lanUrls = lanEnabled ? listLanIpv4().map((ip) => `http://${ip}:${actualPort}`) : [];
+  const localUrl = `http://127.0.0.1:${actualPort}`;
+
+  if (!quiet) {
     console.log('\n==============================================================');
     console.log('  KhoaHoc3D THCS — Self-Hosted Server (Node.js + SQLite)');
     console.log('==============================================================');
-    console.log(`  Local:        http://127.0.0.1:${CONFIG.port}`);
-    for (const ip of lanIps) {
-      console.log(`  LAN (Wi-Fi):  http://${ip}:${CONFIG.port}`);
+    console.log(`  Local:        ${localUrl}`);
+    if (lanEnabled) {
+      for (const u of lanUrls) console.log(`  LAN (Wi-Fi):  ${u}`);
+    } else {
+      console.log('  LAN (Wi-Fi):  Dang tat (chi chay cuc bo 127.0.0.1)');
     }
     console.log(`  Database:     ${DB_PATH}`);
     console.log(
@@ -785,9 +841,41 @@ async function startServer() {
     console.log('    - Giao vien: giaovien / GiaoVien@123');
     console.log('    - Hoc sinh:  hocsinh  / HocSinh@123  (Ma lop mau: KHTN9A)');
     console.log('  Mo ra Internet (HTTPS):');
-    console.log(`    cloudflared tunnel --url http://127.0.0.1:${CONFIG.port}`);
+    console.log(`    cloudflared tunnel --url ${localUrl}`);
     console.log('==============================================================\n');
-  });
+  }
+
+  const stop = () =>
+    new Promise((resolve) => {
+      try {
+        server.closeAllConnections?.();
+      } catch {
+        // ignore
+      }
+      server.close(() => resolve());
+    });
+
+  return {
+    server,
+    host,
+    port: actualPort,
+    lanEnabled,
+    localUrl,
+    lanUrls,
+    dataDir: CONFIG.dataDir,
+    dbPath: DB_PATH,
+    teacherInviteCode: CONFIG.teacherInviteCode,
+    stop
+  };
 }
 
-startServer();
+const isDirectRun =
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectRun) {
+  startAppServer().catch((err) => {
+    console.error(`\n[LOI] ${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  });
+}

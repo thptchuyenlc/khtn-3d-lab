@@ -12,8 +12,11 @@ import {
   Menu,
   PlaySquare,
   UserCircle2,
+  Wifi,
+  WifiOff,
   X
 } from 'lucide-react';
+import type { DesktopServerStatus } from '../types/desktop';
 import type { UserProfile } from '../types/science';
 
 const NAV_ITEMS = [
@@ -28,11 +31,15 @@ const NAV_ITEMS = [
 export function Header({
   profile,
   onOpenAuth,
-  onLogout
+  onLogout,
+  desktopStatus,
+  onOpenDesktopLan
 }: {
   profile: UserProfile | null;
   onOpenAuth: () => void;
   onLogout: () => void;
+  desktopStatus?: DesktopServerStatus | null;
+  onOpenDesktopLan?: () => void;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -78,6 +85,29 @@ export function Header({
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
+          {desktopStatus && onOpenDesktopLan && (
+            <button
+              type="button"
+              onClick={onOpenDesktopLan}
+              title={
+                desktopStatus.lanEnabled && desktopStatus.lanUrls[0]
+                  ? `Máy chủ LAN đang bật: ${desktopStatus.lanUrls[0]}`
+                  : 'Mở bảng điều khiển Desktop & LAN'
+              }
+              className={`inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                desktopStatus.lanEnabled
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {desktopStatus.lanEnabled ? (
+                <Wifi className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              )}
+              <span>{desktopStatus.lanEnabled ? 'LAN: Bật' : 'Offline'}</span>
+            </button>
+          )}
           {profile ? (
             <>
               <Link
@@ -147,7 +177,21 @@ export function Header({
               </NavLink>
             ))}
           </div>
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3">
+            {desktopStatus && onOpenDesktopLan && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenDesktopLan();
+                  setMobileOpen(false);
+                }}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 py-2 text-xs font-bold text-emerald-800"
+              >
+                {desktopStatus.lanEnabled ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+                <span>{desktopStatus.lanEnabled ? 'Máy chủ LAN: Đang bật (xem QR)' : 'Máy chủ Desktop: Đang tắt LAN'}</span>
+              </button>
+            )}
+            <div className="flex items-center justify-between gap-2">
             {profile ? (
               <>
                 <span className="truncate text-xs font-bold text-slate-700">
@@ -176,6 +220,7 @@ export function Header({
                 Đăng nhập / Đăng ký
               </button>
             )}
+            </div>
           </div>
         </nav>
       )}

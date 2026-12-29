@@ -193,6 +193,59 @@ export function safeDeleteUploadFile(filename) {
   }
 }
 
+/** Creates an atomic online SQLite snapshot (VACUUM INTO) plus student 3D uploads copy. */
+export function backupDatabase(backupRootDir) {
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const now = new Date();
+  const stamp = [
+    now.getFullYear(),
+    pad2(now.getMonth() + 1),
+    pad2(now.getDate()),
+    '_',
+    pad2(now.getHours()),
+    pad2(now.getMinutes()),
+    pad2(now.getSeconds())
+  ].join('');
+
+  const targetDir = path.join(backupRootDir, `backup_${stamp}`);
+  fs.mkdirSync(targetDir, { recursive: true });
+  const targetDbPath = path.join(targetDir, 'khoahoc3d.db');
+
+  db.prepare('VACUUM INTO ?').run(targetDbPath);
+
+  let copiedUploads = 0;
+  if (fs.existsSync(UPLOADS_DIR)) {
+    const targetUploads = path.join(targetDir, 'uploads');
+    fs.mkdirSync(targetUploads, { recursive: true });
+    for (const entry of fs.readdirSync(UPLOADS_DIR)) {
+      const src = path.join(UPLOADS_DIR, entry);
+      const dst = path.join(targetUploads, entry);
+      if (fs.statSync(src).isFile()) {
+        fs.copyFileSync(src, dst);
+        copiedUploads += 1;
+      }
+    }
+  }
+
+  return {
+    targetDir,
+    targetDbPath,
+    sizeKb: Number((fs.statSync(targetDbPath).size / 1024).toFixed(1)),
+    copiedUploads
+  };
+}
+
+let dbClosed = false;
+export function closeDatabase() {
+  if (dbClosed) return;
+  dbClosed = true;
+  try {
+    db.close();
+  } catch {
+    // ignore
+  }
+}
+
 /** Seed default Teacher & Student + sample Class 9A & Ohm assignment once on fresh DB. */
 function seedIfEmpty() {
   const count = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;

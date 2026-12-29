@@ -1,21 +1,29 @@
 {
   "name": "khtn-3d-lab",
+  "description": "KhoaHoc3D THCS — Phòng thí nghiệm Khoa học tự nhiên 3D lớp 6–9",
+  "author": "KhoaHoc3D THCS",
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "main": "electron/main.mjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "server": "node server/index.mjs",
     "backup": "node server/backup.mjs",
-    "start": "npm run build && node server/index.mjs"
+    "start": "npm run build && node server/index.mjs",
+    "desktop:icons": "node scripts/generate-icons.mjs",
+    "desktop:dev": "npm run build && electron .",
+    "desktop:pack": "npm run build && electron-builder --win --dir",
+    "desktop:build": "npm run build && electron-builder --win"
   },
   "dependencies": {
     "docx": "^9.0.2",
     "firebase": "^11.1.0",
     "katex": "^0.16.11",
     "lucide-react": "^0.468.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.1.1",
@@ -23,14 +31,69 @@
   },
   "devDependencies": {
     "@types/katex": "^0.16.7",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/three": "^0.170.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.16",
     "typescript": "^5.7.2",
     "vite": "^6.0.5"
+  },
+  "build": {
+    "appId": "vn.khoahoc3d.thcs.desktop",
+    "productName": "KhoaHoc3D THCS",
+    "asar": true,
+    "compression": "normal",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "server/**/*",
+      "build/icon.png",
+      "build/tray.png",
+      "package.json",
+      "!node_modules/**/*",
+      "!data/**/*",
+      "!backups/**/*",
+      "!.env"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "KhoaHoc3D-THCS-Setup-${version}.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "KhoaHoc3D THCS",
+      "uninstallDisplayName": "KhoaHoc3D THCS"
+    },
+    "portable": {
+      "artifactName": "KhoaHoc3D-THCS-Portable-${version}.exe"
+    }
   }
 }

@@ -115,7 +115,21 @@ Toàn bộ tài khoản, lớp học, bài giao, điểm số và ảnh thí ngh
 
 ---
 
-## 6. Xây dựng lại giao diện sau khi chỉnh sửa mã nguồn
+## 6. Phiên bản Ứng dụng Desktop Windows (`.exe` độc lập)
+Ngoài việc chạy qua script `.bat`, bạn có thể chạy hoặc cài đặt trực tiếp bản **Desktop App** đóng gói bằng Electron (tích hợp sẵn Node.js + SQLite bên trong, không cần cài Node.js trên máy đích):
+- **Đóng gói lại `.exe` sau khi chỉnh sửa mã nguồn:**
+  ```powershell
+  npm run desktop:build
+  ```
+  Kết quả nằm trong thư mục `release/`:
+  - `KhoaHoc3D-THCS-Setup-1.0.0.exe`: bộ cài đặt Windows (tạo shortcut ngoài Desktop & Start Menu).
+  - `KhoaHoc3D-THCS-Portable-1.0.0.exe`: bản chạy ngay 1 file duy nhất (copy sang USB / máy phòng tin học dùng ngay).
+- **Vị trí dữ liệu của bản `.exe`:** tự động lưu bền vững tại `%APPDATA%\KhoaHoc3D THCS\` (`data/khoahoc3d.db`, `data/uploads/`, `.env`, `backups/`), có thể mở nhanh bằng nút **Thư mục dữ liệu** hoặc biểu tượng ở khay hệ thống (**System Tray**).
+- **Chế độ LAN + Mã QR:** bấm nút **`LAN: Bật`** trên thanh tiêu đề để bật/tắt chia sẻ Wi-Fi cho lớp học và hiển thị mã QR cho học sinh quét trực tiếp.
+
+---
+
+## 7. Xây dựng lại giao diện sau khi chỉnh sửa mã nguồn
 Nếu bạn chỉnh sửa mã nguồn React/TypeScript trong `src/`, chạy:
 ```powershell
 npm run build
