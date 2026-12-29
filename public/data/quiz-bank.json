@@ -1,0 +1,539 @@
+{
+  "version": 1,
+  "source": "Chương trình GDPT 2018 — Khoa học tự nhiên THCS (Lớp 6, 7, 8, 9)",
+  "lessons": [
+    {
+      "id": "quiz-khtn6-ly-lo-xo",
+      "experimentId": "khtn6-ly-lo-xo",
+      "grade": 6,
+      "subject": "physics",
+      "lessonCode": "Bài 42",
+      "title": "Biến dạng của lò xo",
+      "chapter": "Lực và chuyển động",
+      "questions": [
+        {
+          "id": "q-6l-1",
+          "q": "Độ dãn $\\Delta l$ của lò xo được tính bằng công thức nào khi biết chiều dài tự nhiên $l_0$ và chiều dài lúc treo vật $l$?",
+          "options": ["$\\Delta l = l + l_0$", "$\\Delta l = l - l_0$", "$\\Delta l = l_0 / l$", "$\\Delta l = l \\cdot l_0$"],
+          "answer": 1,
+          "explanation": "Độ biến dạng (độ dãn) của lò xo là hiệu giữa chiều dài lúc bị kéo dãn và chiều dài tự nhiên: $\\Delta l = l - l_0$."
+        },
+        {
+          "id": "q-6l-2",
+          "q": "Một lò xo dài tự nhiên $10\\text{ cm}$. Khi treo vật $200\\text{ g}$ thì dài $14\\text{ cm}$. Nếu treo vật $300\\text{ g}$ (trong giới hạn đàn hồi) thì chiều dài lò xo là:",
+          "options": ["$15\\text{ cm}$", "$16\\text{ cm}$", "$18\\text{ cm}$", "$21\\text{ cm}$"],
+          "answer": 1,
+          "explanation": "Mỗi $100\\text{ g}$ lò xo dãn $2\\text{ cm}$. Treo $300\\text{ g}$ lò xo dãn $6\\text{ cm}$ nên chiều dài là $10 + 6 = 16\\text{ cm}$."
+        },
+        {
+          "id": "q-6l-3",
+          "q": "Khi ngừng tác dụng lực kéo vào lò xo đang ở trong giới hạn đàn hồi, lò xo sẽ:",
+          "options": ["Giữ nguyên chiều dài đã dãn", "Đứt gãy ngay lập tức", "Trở lại hình dạng và chiều dài ban đầu", "Ngắn hơn chiều dài tự nhiên"],
+          "answer": 2,
+          "explanation": "Tính đàn hồi giúp vật lấy lại hình dạng ban đầu sau khi thôi tác dụng lực kéo."
+        },
+        {
+          "id": "q-6l-4",
+          "q": "Dụng cụ nào sau đây hoạt động dựa trên sự dãn đều của lò xo tỉ lệ thuận với lực kéo?",
+          "options": ["Nhiệt kế thủy ngân", "Lực kế lò xo", "Đồng hồ bấm giây", "Ống đong chia vạch"],
+          "answer": 1,
+          "explanation": "Lực kế lò xo đo độ lớn lực dựa vào độ dãn của lò xo bên trong."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn7-ly-phan-xa",
+      "experimentId": "khtn7-ly-phan-xa-anh-sang",
+      "grade": 7,
+      "subject": "physics",
+      "lessonCode": "Bài 16",
+      "title": "Phản xạ ánh sáng",
+      "chapter": "Ánh sáng",
+      "questions": [
+        {
+          "id": "q-7l-1",
+          "q": "Theo định luật phản xạ ánh sáng, góc phản xạ $i'$ luôn có mối quan hệ nào với góc tới $i$?",
+          "options": ["$i' = 2i$", "$i' = i$", "$i' = 90^\\circ - i$", "$i' = i / 2$"],
+          "answer": 1,
+          "explanation": "Tia phản xạ nằm trong mặt phẳng tới và góc phản xạ luôn bằng góc tới ($i' = i$)."
+        },
+        {
+          "id": "q-7l-2",
+          "q": "Nếu chiếu tia sáng vuông góc với mặt gương phẳng thì góc phản xạ bằng:",
+          "options": ["$90^\\circ$", "$45^\\circ$", "$0^\\circ$", "$180^\\circ$"],
+          "answer": 2,
+          "explanation": "Tia sáng vuông góc mặt gương trùng với pháp tuyến nên $i = 0^\\circ \\Rightarrow i' = 0^\\circ$."
+        },
+        {
+          "id": "q-7l-3",
+          "q": "Khi góc tới $i = 45^\\circ$, góc hợp bởi tia tới và tia phản xạ bằng bao nhiêu?",
+          "options": ["$45^\\circ$", "$90^\\circ$", "$135^\\circ$", "$180^\\circ$"],
+          "answer": 1,
+          "explanation": "Góc hợp giữa tia tới và tia phản xạ là $i + i' = 45^\\circ + 45^\\circ = 90^\\circ$."
+        },
+        {
+          "id": "q-7l-4",
+          "q": "Hiện tượng phản xạ gương xảy ra khi ánh sáng chiếu vào bề mặt nào?",
+          "options": ["Tờ giấy nhám", "Bức tường vôi gồ ghề", "Mặt gương phẳng nhẵn bóng", "Mặt đất sỏi đá"],
+          "answer": 2,
+          "explanation": "Bề mặt phẳng, nhẵn bóng cho phản xạ gương tạo ảnh rõ nét; bề mặt gồ ghề gây phản xạ khuếch tán."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn8-ly-archimedes",
+      "experimentId": "khtn8-ly-archimedes",
+      "grade": 8,
+      "subject": "physics",
+      "lessonCode": "Bài 17",
+      "title": "Lực đẩy Archimedes",
+      "chapter": "Khối lượng riêng và Áp suất",
+      "questions": [
+        {
+          "id": "q-8l-1",
+          "q": "Công thức tính độ lớn lực đẩy Archimedes tác dụng lên vật nhúng trong chất lỏng là:",
+          "options": ["$F_A = d \\cdot V$", "$F_A = d / V$", "$F_A = P \\cdot V$", "$F_A = D \\cdot h$"],
+          "answer": 0,
+          "explanation": "$F_A = d \\cdot V$, trong đó $d$ là trọng lượng riêng chất lỏng ($\\text{N/m}^3$) và $V$ là thể tích phần chất lỏng bị vật chiếm chỗ ($\\text{m}^3$)."
+        },
+        {
+          "id": "q-8l-2",
+          "q": "Một vật có thể tích $200\\text{ cm}^3$ được nhúng ngập hoàn toàn trong nước ($d = 10\\,000\\text{ N/m}^3$). Lực đẩy Archimedes tác dụng lên vật là:",
+          "options": ["$0,2\\text{ N}$", "$2,0\\text{ N}$", "$20\\text{ N}$", "$200\\text{ N}$"],
+          "answer": 1,
+          "explanation": "Đổi $V = 200\\text{ cm}^3 = 2 \\times 10^{-4}\\text{ m}^3 \\Rightarrow F_A = 10\\,000 \\times 2 \\times 10^{-4} = 2,0\\text{ N}$."
+        },
+        {
+          "id": "q-8l-3",
+          "q": "Vật thả vào chất lỏng sẽ nổi lên mặt thoáng khi nào?",
+          "options": ["$P > F_A$", "$P = F_A$", "$P < F_A$", "$F_A = 0$"],
+          "answer": 2,
+          "explanation": "Khi lực đẩy Archimedes hướng lên lớn hơn trọng lượng vật ($F_A > P$), hợp lực hướng lên đẩy vật nổi lên."
+        },
+        {
+          "id": "q-8l-4",
+          "q": "Lực đẩy Archimedes có phương và chiều như thế nào?",
+          "options": ["Phương ngang, chiều tùy ý", "Phương thẳng đứng, chiều từ trên xuống dưới", "Phương thẳng đứng, chiều từ dưới lên trên", "Vuông góc với thành bình"],
+          "answer": 2,
+          "explanation": "Lực đẩy Archimedes luôn có phương thẳng đứng và chiều hướng từ dưới lên trên."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn8-ly-don-bay",
+      "experimentId": "khtn8-ly-don-bay",
+      "grade": 8,
+      "subject": "physics",
+      "lessonCode": "Bài 19",
+      "title": "Đòn bẩy và Moment lực",
+      "chapter": "Tác dụng làm quay của lực",
+      "questions": [
+        {
+          "id": "q-8l-5",
+          "q": "Tác dụng làm quay của lực lên một vật quanh trục cố định phụ thuộc vào yếu tố nào?",
+          "options": ["Chỉ độ lớn của lực", "Chỉ khoảng cách từ trục quay tới giá của lực", "Độ lớn lực và cánh tay đòn", "Khối lượng riêng của thanh"],
+          "answer": 2,
+          "explanation": "Moment lực $M = F \\cdot d$ đặc trưng cho tác dụng làm quay, phụ thuộc cả độ lớn lực $F$ và cánh tay đòn $d$."
+        },
+        {
+          "id": "q-8l-6",
+          "q": "Trên đòn bẩy cân bằng, đầu trái treo $F_1 = 6\\text{ N}$ cách trục $10\\text{ cm}$. Đầu phải treo $F_2 = 2\\text{ N}$ thì cần đặt cách trục bao xa?",
+          "options": ["$10\\text{ cm}$", "$20\\text{ cm}$", "$30\\text{ cm}$", "$60\\text{ cm}$"],
+          "answer": 2,
+          "explanation": "Từ $F_1 d_1 = F_2 d_2 \\Rightarrow d_2 = (6 \\times 10) / 2 = 30\\text{ cm}$."
+        },
+        {
+          "id": "q-8l-7",
+          "q": "Dụng cụ nào sau đây là ứng dụng cho lợi về lực của đòn bẩy?",
+          "options": ["Kìm cắt dây thép", "Cái nhíp gắp vật nhỏ", "Đôi đũa ăn cơm", "Cần câu cá"],
+          "answer": 0,
+          "explanation": "Kìm có tay cầm dài hơn lưỡi cắt ($d_1 > d_2$) nên giúp tạo ra lực cắt lớn hơn lực bóp của tay."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn9-ly-lang-kinh",
+      "experimentId": "khtn9-ly-lang-kinh",
+      "grade": 9,
+      "subject": "physics",
+      "lessonCode": "Bài 7",
+      "title": "Lăng kính và Tán sắc ánh sáng",
+      "chapter": "Ánh sáng",
+      "questions": [
+        {
+          "id": "q-9l-1",
+          "q": "Khi chiếu chùm sáng trắng qua lăng kính thủy tinh, ánh sáng màu nào bị lệch về phía đáy lăng kính nhiều nhất?",
+          "options": ["Màu Đỏ", "Màu Vàng", "Màu Lục", "Màu Tím"],
+          "answer": 3,
+          "explanation": "Chiết suất của thủy tinh đối với ánh sáng tím là lớn nhất nên tia tím bị khúc xạ lệch về đáy nhiều nhất."
+        },
+        {
+          "id": "q-9l-2",
+          "q": "Hiện tượng tách một chùm sáng trắng thành dải nhiều màu khác nhau khi qua lăng kính gọi là:",
+          "options": ["Phản xạ toàn phần", "Tán sắc ánh sáng", "Giao thoa sóng âm", "Nhiễm điện do cọ xát"],
+          "answer": 1,
+          "explanation": "Đó là hiện tượng tán sắc ánh sáng do ánh sáng trắng gồm nhiều ánh sáng đơn sắc có chiết suất khác nhau."
+        },
+        {
+          "id": "q-9l-3",
+          "q": "Nếu chiếu chùm ánh sáng đơn sắc màu đỏ qua lăng kính thủy tinh thì chùm tia ló sẽ:",
+          "options": ["Tách thành 7 màu cầu vồng", "Bị lệch về đáy nhưng vẫn chỉ có màu đỏ", "Đi thẳng không lệch hướng", "Biến thành ánh sáng trắng"],
+          "answer": 1,
+          "explanation": "Ánh sáng đơn sắc không bị tán sắc khi qua lăng kính, chỉ bị khúc xạ lệch về phía đáy."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn9-ly-ohm",
+      "experimentId": "khtn9-ly-dinh-luat-ohm",
+      "grade": 9,
+      "subject": "physics",
+      "lessonCode": "Bài 11",
+      "title": "Định luật Ohm và Biến trở",
+      "chapter": "Điện học",
+      "questions": [
+        {
+          "id": "q-9l-4",
+          "q": "Hệ thức đúng của định luật Ohm là:",
+          "options": ["$I = U \\cdot R$", "$I = \\frac{U}{R}$", "$I = \\frac{R}{U}$", "$R = U \\cdot I$"],
+          "answer": 1,
+          "explanation": "Cường độ dòng điện $I$ tỉ lệ thuận với hiệu điện thế $U$ và tỉ lệ nghịch với điện trở $R$: $I = U / R$."
+        },
+        {
+          "id": "q-9l-5",
+          "q": "Giữ nguyên hiệu điện thế $U = 6\\text{ V}$, giảm điện trở biến trở từ $30\\,\\Omega$ xuống $10\\,\\Omega$ thì cường độ dòng điện sẽ:",
+          "options": ["Giảm 3 lần", "Tăng 3 lần (từ $0,2\\text{ A}$ lên $0,6\\text{ A}$)", "Không đổi", "Tăng 20 lần"],
+          "answer": 1,
+          "explanation": "Vì $I$ tỉ lệ nghịch với $R$, giảm $R$ đi 3 lần làm $I$ tăng 3 lần: $6/10 = 0,6\\text{ A}$."
+        },
+        {
+          "id": "q-9l-6",
+          "q": "Khi đo cường độ dòng điện chạy qua điện trở, Ampe kế phải được mắc như thế nào vào mạch?",
+          "options": ["Mắc song song với điện trở", "Mắc nối tiếp với điện trở", "Mắc thẳng vào hai cực nguồn không qua tải", "Không cần mắc vào mạch"],
+          "answer": 1,
+          "explanation": "Ampe kế có điện trở rất nhỏ nên bắt buộc mắc nối tiếp với dụng cụ cần đo cường độ dòng điện."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn6-hoa-chuyen-the",
+      "experimentId": "khtn6-hoa-chuyen-the-nuoc",
+      "grade": 6,
+      "subject": "chemistry",
+      "lessonCode": "Bài 10",
+      "title": "Sự chuyển thể của nước",
+      "chapter": "Các thể của chất",
+      "questions": [
+        {
+          "id": "q-6h-1",
+          "q": "Quá trình nước đá chuyển thành nước lỏng ở $0^\\circ\\text{C}$ gọi là gì?",
+          "options": ["Sự đông đặc", "Sự nóng chảy", "Sự ngưng tụ", "Sự bay hơi"],
+          "answer": 1,
+          "explanation": "Chuyển từ thể rắn sang thể lỏng được gọi là sự nóng chảy."
+        },
+        {
+          "id": "q-6h-2",
+          "q": "Quá trình chuyển thể của nước (rắn → lỏng → hơi) là biến đổi nào?",
+          "options": ["Biến đổi hóa học vì tạo khí mới", "Biến đổi vật lí vì không tạo chất mới", "Phản ứng cháy", "Phản ứng kết tủa"],
+          "answer": 1,
+          "explanation": "Dù ở thể đá, lỏng hay hơi, phân tử vẫn là $\\text{H}_2\\text{O}$ nên đây là biến đổi vật lí."
+        },
+        {
+          "id": "q-6h-3",
+          "q": "Khi đun cốc thủy tinh bằng đèn cồn, vì sao cần đặt thêm lưới tản nhiệt lên kiềng ba chân?",
+          "options": ["Làm giảm nhiệt độ sôi của nước", "Giúp phân bố nhiệt đều tránh nứt vỡ đáy cốc thủy tinh", "Ngăn hơi nước bay ra", "Để tăng khối lượng nước"],
+          "answer": 1,
+          "explanation": "Lưới tản nhiệt giúp tản đều nhiệt lượng từ ngọn lửa đèn cồn lên toàn bộ đáy cốc."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn7-hoa-bohr",
+      "experimentId": "khtn7-hoa-nguyen-tu-bohr",
+      "grade": 7,
+      "subject": "chemistry",
+      "lessonCode": "Bài 2",
+      "title": "Mô hình nguyên tử Rutherford–Bohr",
+      "chapter": "Nguyên tử – Nguyên tố hóa học",
+      "questions": [
+        {
+          "id": "q-7h-1",
+          "q": "Hạt nhân nguyên tử được cấu tạo bởi những loại hạt cơ bản nào?",
+          "options": ["Proton và Electron", "Proton và Neutron", "Neutron và Electron", "Chỉ có Electron"],
+          "answer": 1,
+          "explanation": "Hạt nhân nằm ở tâm nguyên tử gồm các hạt proton mang điện dương và neutron không mang điện."
+        },
+        {
+          "id": "q-7h-2",
+          "q": "Lớp vỏ electron trong cùng (lớp K) có thể chứa tối đa bao nhiêu electron?",
+          "options": ["1 electron", "2 electron", "8 electron", "18 electron"],
+          "answer": 1,
+          "explanation": "Theo mô hình Bohr, lớp thứ nhất (K) chứa tối đa 2 electron, lớp thứ hai (L) tối đa 8 electron."
+        },
+        {
+          "id": "q-7h-3",
+          "q": "Nguyên tử Oxygen có 8 proton trong hạt nhân. Số electron ở lớp vỏ ngoài cùng của Oxygen là:",
+          "options": ["2", "4", "6", "8"],
+          "answer": 2,
+          "explanation": "Oxygen có 8e phân bố thành 2 lớp: lớp K (2e) và lớp L ngoài cùng (6e)."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn8-hoa-btkl",
+      "experimentId": "khtn8-hoa-bao-toan-khoi-luong",
+      "grade": 8,
+      "subject": "chemistry",
+      "lessonCode": "Bài 5",
+      "title": "Định luật bảo toàn khối lượng",
+      "chapter": "Phản ứng hóa học",
+      "questions": [
+        {
+          "id": "q-8h-1",
+          "q": "Khi trộn dung dịch $\\text{BaCl}_2$ với dung dịch $\\text{Na}_2\\text{SO}_4$, chất kết tủa trắng sinh ra là:",
+          "options": ["$\\text{NaCl}$", "$\\text{BaSO}_4$", "$\\text{Ba(OH)}_2$", "$\\text{Na}_2\\text{CO}_3$"],
+          "answer": 1,
+          "explanation": "$\\text{BaCl}_2 + \\text{Na}_2\\text{SO}_4 \\rightarrow \\text{BaSO}_4\\downarrow + 2\\text{NaCl}$. Barium sulfate kết tủa màu trắng."
+        },
+        {
+          "id": "q-8h-2",
+          "q": "Trong phản ứng trên, cho $20,8\\text{ g } \\text{BaCl}_2$ tác dụng vừa đủ với $14,2\\text{ g } \\text{Na}_2\\text{SO}_4$ thu được $23,3\\text{ g } \\text{BaSO}_4$. Khối lượng $\\text{NaCl}$ tạo thành là:",
+          "options": ["$11,7\\text{ g}$", "$10,5\\text{ g}$", "$12,4\\text{ g}$", "$15,0\\text{ g}$"],
+          "answer": 0,
+          "explanation": "Theo ĐLBTKL: $m_{\\text{NaCl}} = 20,8 + 14,2 - 23,3 = 11,7\\text{ g}$."
+        },
+        {
+          "id": "q-8h-3",
+          "q": "Vì sao tổng khối lượng các chất được bảo toàn trong phản ứng hóa học?",
+          "options": ["Vì số lượng phân tử không đổi", "Vì số nguyên tử mỗi nguyên tố trước và sau phản ứng giữ nguyên", "Vì thể tích dung dịch không đổi", "Vì nhiệt độ luôn giữ không đổi"],
+          "answer": 1,
+          "explanation": "Trong phản ứng hóa học chỉ thay đổi liên kết giữa các nguyên tử; số lượng và khối lượng từng loại nguyên tử được bảo toàn."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn8-hoa-ph",
+      "experimentId": "khtn8-hoa-thang-ph",
+      "grade": 8,
+      "subject": "chemistry",
+      "lessonCode": "Bài 9",
+      "title": "Thang pH và Chỉ thị Acid – Base",
+      "chapter": "Acid – Base – pH – Oxide – Muối",
+      "questions": [
+        {
+          "id": "q-8h-4",
+          "q": "Dung dịch nào sau đây có giá trị $\\text{pH} < 7$?",
+          "options": ["Nước cất nguyên chất", "Dung dịch $\\text{NaOH}$", "Giấm ăn ($\\text{CH}_3\\text{COOH}$)", "Dung dịch baking soda $\\text{NaHCO}_3$"],
+          "answer": 2,
+          "explanation": "Giấm ăn chứa acetic acid nên có môi trường acid ($\\text{pH} \\approx 3 < 7$)."
+        },
+        {
+          "id": "q-8h-5",
+          "q": "Dung dịch có $\\text{pH} = 13$ làm giấy quỳ tím chuyển sang màu gì?",
+          "options": ["Màu đỏ", "Màu xanh", "Không đổi màu", "Màu vàng"],
+          "answer": 1,
+          "explanation": "Dung dịch có $\\text{pH} = 13$ là dung dịch base mạnh, làm quỳ tím hóa xanh."
+        },
+        {
+          "id": "q-8h-6",
+          "q": "Đất trồng bị chua (nhiều acid, pH thấp) thường được nông dân bón chất nào để khử chua?",
+          "options": ["Giấm ăn", "Vôi sống / vôi tôi (tính base)", "Muối ăn", "Nước ngọt có gas"],
+          "answer": 1,
+          "explanation": "Vôi có tính base giúp trung hòa acid dư trong đất, nâng độ pH về mức phù hợp cho cây trồng."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn9-hoa-kim-loai",
+      "experimentId": "khtn9-hoa-phan-ung-kim-loai",
+      "grade": 9,
+      "subject": "chemistry",
+      "lessonCode": "Bài 19",
+      "title": "Dãy hoạt động hóa học kim loại",
+      "chapter": "Kim loại",
+      "questions": [
+        {
+          "id": "q-9h-1",
+          "q": "Thứ tự giảm dần mức độ hoạt động hóa học đúng của 3 kim loại Kẽm, Sắt, Đồng là:",
+          "options": ["$\\text{Cu} > \\text{Fe} > \\text{Zn}$", "$\\text{Fe} > \\text{Zn} > \\text{Cu}$", "$\\text{Zn} > \\text{Fe} > \\text{Cu}$", "$\\text{Zn} > \\text{Cu} > \\text{Fe}$"],
+          "answer": 2,
+          "explanation": "Trong dãy hoạt động hóa học: $\\text{K, Na, Ca, Mg, Al, Zn, Fe, Pb, (H), Cu, Ag, Au}$."
+        },
+        {
+          "id": "q-9h-2",
+          "q": "Khi thả đinh sắt vào dung dịch $\\text{HCl}$, muối tạo thành trong dung dịch có công thức là:",
+          "options": ["$\\text{FeCl}_3$", "$\\text{FeCl}_2$", "$\\text{FeO}$", "$\\text{Fe(OH)}_3$"],
+          "answer": 1,
+          "explanation": "Sắt phản ứng với $\\text{HCl}$ tạo muối sắt(II) chloride $\\text{FeCl}_2$ màu lục nhạt và khí $\\text{H}_2$."
+        },
+        {
+          "id": "q-9h-3",
+          "q": "Yếu tố nào sau đây làm tăng tốc độ thoát khí $\\text{H}_2$ khi cho $\\text{Zn}$ vào dung dịch $\\text{HCl}$?",
+          "options": ["Pha loãng dung dịch HCl", "Hạ nhiệt độ ống nghiệm", "Tăng nồng độ HCl hoặc nghiền nhỏ viên Zn", "Thay Zn bằng Cu"],
+          "answer": 2,
+          "explanation": "Tăng nồng độ chất phản ứng hoặc tăng diện tích tiếp xúc làm tăng số va chạm hiệu quả nên phản ứng nhanh hơn."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn6-sinh-te-bao",
+      "experimentId": "khtn6-sinh-te-bao",
+      "grade": 6,
+      "subject": "biology",
+      "lessonCode": "Bài 18",
+      "title": "Cấu tạo tế bào Thực vật & Động vật",
+      "chapter": "Tế bào — Đơn vị cơ sở của sự sống",
+      "questions": [
+        {
+          "id": "q-6s-1",
+          "q": "Thành phần nào của tế bào thực vật chứa sắc tố diệp lục giúp lá có màu xanh và quang hợp?",
+          "options": ["Ti thể", "Lục lạp", "Không bào", "Nhân tế bào"],
+          "answer": 1,
+          "explanation": "Lục lạp chứa chất diệp lục hấp thụ ánh sáng Mặt Trời để thực hiện quang hợp."
+        },
+        {
+          "id": "q-6s-2",
+          "q": "Bào quan nào điều khiển mọi hoạt động sống của tế bào nhân thực?",
+          "options": ["Nhân tế bào", "Thành tế bào", "Không bào", "Màng tế bào"],
+          "answer": 0,
+          "explanation": "Nhân tế bào chứa vật chất di truyền (DNA), đóng vai trò trung tâm điều khiển hoạt động tế bào."
+        },
+        {
+          "id": "q-6s-3",
+          "q": "Điểm giúp tế bào thực vật giữ được hình dạng khối vững chắc là nhờ có:",
+          "options": ["Nhiều ti thể hơn", "Thành tế bào cellulose bên ngoài màng tế bào", "Nhân tế bào hình vuông", "Không có tế bào chất"],
+          "answer": 1,
+          "explanation": "Thành tế bào cấu tạo từ cellulose tạo khung cứng bảo vệ và định hình tế bào thực vật."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn7-sinh-quang-hop",
+      "experimentId": "khtn7-sinh-quang-hop",
+      "grade": 7,
+      "subject": "biology",
+      "lessonCode": "Bài 22",
+      "title": "Quang hợp ở thực vật",
+      "chapter": "Trao đổi chất và chuyển hóa năng lượng",
+      "questions": [
+        {
+          "id": "q-7s-1",
+          "q": "Khí $\\text{CO}_2$ từ không khí đi vào bên trong lá cây chủ yếu qua cấu trúc nào?",
+          "options": ["Lông hút", "Khí khổng", "Mạch gỗ", "Vỏ thân"],
+          "answer": 1,
+          "explanation": "Khí khổng trên biểu bì lá đóng mở linh hoạt cho phép trao đổi khí $\\text{CO}_2, \\text{O}_2$ và thoát hơi nước."
+        },
+        {
+          "id": "q-7s-2",
+          "q": "Sản phẩm hữu cơ đầu tiên được tạo ra trực tiếp từ quang hợp ở lá cây là:",
+          "options": ["Glucose ($\\text{C}_6\\text{H}_{12}\\text{O}_6$)", "Carbon dioxide", "Muối khoáng", "Nước"],
+          "answer": 0,
+          "explanation": "Quang hợp chuyển quang năng thành hóa năng tích lũy trong phân tử glucose và giải phóng khí $\\text{O}_2$."
+        },
+        {
+          "id": "q-7s-3",
+          "q": "Vì sao không nên để nhiều chậu cây xanh trong phòng ngủ đóng kín cửa vào ban đêm?",
+          "options": ["Ban đêm cây quang hợp quá mạnh", "Ban đêm cây ngừng quang hợp nhưng vẫn hô hấp lấy $\\text{O}_2$ và thải $\\text{CO}_2$", "Cây thải khí hydrogen", "Lá cây đóng băng vào ban đêm"],
+          "answer": 1,
+          "explanation": "Không có ánh sáng, cây ngừng quang hợp và chỉ thực hiện hô hấp tế bào, tiêu thụ $\\text{O}_2$ và thải $\\text{CO}_2$."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn8-sinh-tuan-hoan",
+      "experimentId": "khtn8-sinh-tuan-hoan",
+      "grade": 8,
+      "subject": "biology",
+      "lessonCode": "Bài 33",
+      "title": "Tim và Hệ tuần hoàn máu",
+      "chapter": "Sinh học cơ thể người",
+      "questions": [
+        {
+          "id": "q-8s-1",
+          "q": "Tim người gồm mấy ngăn?",
+          "options": ["2 ngăn", "3 ngăn", "4 ngăn (2 tâm nhĩ, 2 tâm thất)", "5 ngăn"],
+          "answer": 2,
+          "explanation": "Tim người có 4 ngăn riêng biệt: tâm nhĩ trái, tâm thất trái (máu đỏ tươi) và tâm nhĩ phải, tâm thất phải (máu đỏ thẫm)."
+        },
+        {
+          "id": "q-8s-2",
+          "q": "Máu giàu $\\text{O}_2$ được bơm từ ngăn tim nào để đi nuôi toàn bộ cơ thể theo động mạch chủ?",
+          "options": ["Tâm nhĩ phải", "Tâm thất phải", "Tâm nhĩ trái", "Tâm thất trái"],
+          "answer": 3,
+          "explanation": "Tâm thất trái có thành cơ dày nhất để co bóp đẩy máu giàu $\\text{O}_2$ đi khắp vòng tuần hoàn lớn."
+        },
+        {
+          "id": "q-8s-3",
+          "q": "Thành phần tế bào máu giữ vai trò chính vận chuyển khí $\\text{O}_2$ nhờ sắc tố hemoglobin là:",
+          "options": ["Hồng cầu", "Bạch cầu", "Tiểu cầu", "Huyết tương"],
+          "answer": 0,
+          "explanation": "Hồng cầu chứa hemoglobin (Hb) liên kết lỏng lẻo với $\\text{O}_2$ để vận chuyển từ phổi đến tế bào."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn8-sinh-ho-hap",
+      "experimentId": "khtn8-sinh-ho-hap",
+      "grade": 8,
+      "subject": "biology",
+      "lessonCode": "Bài 34",
+      "title": "Hệ hô hấp và Thông khí phổi",
+      "chapter": "Sinh học cơ thể người",
+      "questions": [
+        {
+          "id": "q-8s-4",
+          "q": "Khi hít vào bình thường, cơ hoành biến đổi như thế nào?",
+          "options": ["Cơ hoành dãn và nâng cong lên", "Cơ hoành co và hạ thấp xuống", "Cơ hoành đứng yên", "Cơ hoành tách khỏi lồng ngực"],
+          "answer": 1,
+          "explanation": "Cơ hoành co hạ xuống kết hợp cơ liên sườn nâng xương ức làm tăng thể tích lồng ngực để hút không khí vào phổi."
+        },
+        {
+          "id": "q-8s-5",
+          "q": "Sự trao đổi khí $\\text{O}_2$ và $\\text{CO}_2$ giữa phổi và máu diễn ra trực tiếp tại đâu?",
+          "options": ["Khoang mũi", "Khí quản", "Phế nang", "Thanh quản"],
+          "answer": 2,
+          "explanation": "Phổi có hàng trăm triệu phế nang thành rất mỏng, bao quanh bởi mạng mao mạch dày đặc giúp khuếch tán khí nhanh."
+        },
+        {
+          "id": "q-8s-6",
+          "q": "Tập thể dục và hít thở sâu đều đặn mang lại lợi ích nào cho hệ hô hấp?",
+          "options": ["Giảm dung tích sống của phổi", "Tăng sức bền cơ hô hấp và tăng lượng khí trao đổi mỗi nhịp", "Làm hẹp phế quản", "Ngừng quá trình trao đổi khí"],
+          "answer": 1,
+          "explanation": "Luyện tập đều đặn giúp cơ hô hấp phát triển, tăng dung tích sống và nâng cao hiệu quả thông khí."
+        }
+      ]
+    },
+    {
+      "id": "quiz-khtn9-sinh-dna",
+      "experimentId": "khtn9-sinh-dna",
+      "grade": 9,
+      "subject": "biology",
+      "lessonCode": "Bài 38",
+      "title": "Cấu trúc xoắn kép DNA & Nhân đôi",
+      "chapter": "Di truyền học phân tử",
+      "questions": [
+        {
+          "id": "q-9s-1",
+          "q": "4 loại đơn phân (nucleotide) cấu tạo nên phân tử DNA là:",
+          "options": ["A, U, G, C", "A, T, G, C", "A, T, U, C", "C, H, O, N"],
+          "answer": 1,
+          "explanation": "DNA được cấu tạo từ 4 loại nucleotide: Adenine (A), Thymine (T), Guanine (G) và Cytosine (C)."
+        },
+        {
+          "id": "q-9s-2",
+          "q": "Trong phân tử DNA mạch kép, theo nguyên tắc bổ sung thì tỉ lệ nào sau đây luôn đúng?",
+          "options": ["$A = G$ và $T = C$", "$A = T$ và $G = C$", "$A + T = G + C$", "$A = C$"],
+          "answer": 1,
+          "explanation": "Vì A chỉ liên kết với T và G chỉ liên kết với C giữa hai mạch nên luôn có $A = T$ và $G = C$."
+        },
+        {
+          "id": "q-9s-3",
+          "q": "Kết quả của một lần nhân đôi từ 1 phân tử DNA mẹ tạo ra:",
+          "options": ["2 phân tử DNA con khác hoàn toàn nhau", "2 phân tử DNA con giống hệt nhau và giống DNA mẹ", "4 phân tử RNA đơn", "1 phân tử DNA dài gấp đôi"],
+          "answer": 1,
+          "explanation": "Nhờ nguyên tắc khuôn mẫu, bổ sung và bán bảo toàn, mỗi lần nhân đôi tạo 2 phân tử DNA con giống hệt DNA ban đầu."
+        }
+      ]
+    }
+  ]
+}

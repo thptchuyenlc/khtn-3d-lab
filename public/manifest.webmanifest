@@ -1,0 +1,17 @@
+{
+  "name": "KhoaHoc3D THCS — Phòng thí nghiệm Khoa học tự nhiên 3D",
+  "short_name": "KhoaHoc3D",
+  "description": "Phòng thí nghiệm Khoa học tự nhiên 3D tương tác cho Vật lí, Hóa học và Sinh học THCS (Lớp 6–9).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fb",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

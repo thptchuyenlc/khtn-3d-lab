@@ -1,0 +1,811 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — KhoaHoc3D THCS (khtn-3d-lab)
+// ===============================================================
+//
+// This security rules file assumes the following Firestore data structures:
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, == {uid}, 1..128 chars) - Owner Auth UID
+//   - userCode: string (required, immutable, 3..32 chars, [A-Za-z0-9_-], e.g. 'KH-XXXXXX') - Unique student/teacher code
+//   - username: string (required, 2..40 chars, [a-zA-Z0-9._-], no '..') - Handle/username
+//   - email: string (required, immutable, valid email, 5..254 chars) - Private PII email
+//   - displayName: string (required, 1..100 chars) - Full display name
+//   - role: string (required, immutable, 'student' | 'teacher') - Role; only 'student' allowed on create unless custom claim role == 'teacher'
+//   - school: string | null (optional, 0..120 chars) - School name
+//   - className: string | null (optional, 0..60 chars) - Class label (e.g. '8A1')
+//   - photoURL: string | null (optional, empty or http(s) URL <= 2048 chars) - Avatar URL
+//   - createdAt: timestamp | ISO-8601 string (required, immutable, recent if timestamp on create)
+//   - updatedAt: timestamp | ISO-8601 string (optional, recent if timestamp on create/change)
+//
+// Collection: user_codes
+// Document ID: {code} (matches userCode case-insensitively, 3..32 chars)
+// Fields:
+//   - uid: string (required, immutable, 1..128 chars) - Owner Auth UID
+//   - userCode: string (required, immutable, matches {code}, 3..32 chars) - Unique user code
+//   - username: string (required, 2..40 chars) - Handle/username
+//   - displayName: string (required, 1..100 chars) - Display name
+//   - role: string (required, immutable, 'student' | 'teacher') - Role; verified via custom claim for 'teacher'
+//   - school: string | null (optional, 0..120 chars) - School name
+//   - className: string | null (optional, 0..60 chars) - Class label
+// Note: No email or PII exposed; list is strictly denied; get allowed only for owner or verified teacher.
+//
+// Collection: usernames
+// Document ID: {uname} (matches username case-insensitively, 2..40 chars)
+// Fields:
+//   - uid: string (required, immutable, 1..128 chars) - Owner Auth UID
+//   - userCode: string (required, immutable, 3..32 chars) - Unique user code
+//   - username: string (required, immutable, matches {uname}, 2..40 chars) - Handle/username
+//   - displayName: string (required, 1..100 chars) - Display name
+//   - role: string (required, immutable, 'student' | 'teacher') - Role; verified via custom claim for 'teacher'
+//   - school: string | null (optional, 0..120 chars) - School name
+//   - className: string | null (optional, 0..60 chars) - Class label
+// Note: No email or PII exposed; list is strictly denied; get allowed only for owner or verified teacher.
+//
+// Collection: classes
+// Document ID: {classId}
+// Fields:
+//   - name: string (required, 1..100 chars) - Class display name
+//   - grade: int (required, 6..9) - Middle-school grade level
+//   - joinCode: string (required, 4..20 chars, [A-Za-z0-9_-]) - Server-validated class join code
+//   - teacherId: string (required, immutable, 1..128 chars) - Owning verified teacher UID
+//   - teacherName: string (required, 1..100 chars) - Denormalized teacher display name
+//   - studentIds: list<string> (required, <= 200 items) - Enrolled student UIDs (used for array-contains queries)
+//   - students: list<map> (required, <= 200 items) - Enrolled student summary objects
+//   - createdAt: timestamp | ISO-8601 string (required, immutable, recent if timestamp on create)
+// Note: Students never write directly to classes; joining via joinCode is performed by a backend/Cloud Function endpoint.
+//
+// Collection: assignments
+// Document ID: {assignmentId}
+// Fields:
+//   - title: string (required, 1..200 chars) - Assignment title
+//   - teacherId: string (required, immutable, 1..128 chars) - Owning verified teacher UID
+//   - teacherName: string (required, 1..100 chars) - Denormalized teacher name
+//   - classId: string | null (optional, 0..128 chars; if non-empty must reference an existing class owned by teacherId)
+//   - className: string | null (optional, 0..100 chars) - Denormalized class name
+//   - targetType: string (required, 'class' | 'students' | 'student' | 'individual' | 'selected' | 'both' | 'mixed')
+//   - assignedStudentIds: list<string> (required, <= 200 items) - Directly assigned student UIDs
+//   - assignedStudents: list<map> | null (optional, <= 200 items) - Directly assigned student summary objects
+//   - experimentId: string (required, 1..100 chars) - 3D lab experiment identifier
+//   - subject: string (required, 'physics' | 'chemistry' | 'biology') - Natural Science subject
+//   - grade: int (required, 6..9) - Middle-school grade level
+//   - lessonCode: string | null (optional, 0..40 chars) - Curriculum lesson code
+//   - dueAt: timestamp | ISO date string | null (optional) - Due date/time
+//   - table: map | list | null (optional, map <= 20 keys or list <= 50 items) - Measurement table specification
+//   - calculations: list | map | null (optional, <= 30 items/keys) - Calculation prompts
+//   - reportSections: list | map | null (optional, <= 20 items/keys) - Lab report sections
+//   - createdAt: timestamp | ISO-8601 string (required, immutable, recent if timestamp on create)
+//
+// Collection: submissions
+// Document ID: {submissionId} (strict format: `${assignmentId}_${studentUid}`)
+// Fields:
+//   - assignmentId: string (required, immutable, 1..128 chars) - Parent assignment ID
+//   - classId: string | null (optional, immutable, 0..128 chars; matches parent assignment classId when present)
+//   - studentId: string (required, immutable, 1..128 chars) - Owning student UID
+//   - studentCode: string | null (optional, 0..32 chars) - Denormalized student code
+//   - studentUsername: string | null (optional, 0..40 chars) - Denormalized student username
+//   - studentName: string (required, 1..100 chars) - Denormalized student display name
+//   - studentSchool: string | null (optional, 0..120 chars) - Denormalized student school
+//   - studentClass: string | null (optional, 0..60 chars) - Denormalized student class
+//   - status: string (required, 'draft' | 'submitted' | 'graded') - Workflow state
+//   - tableValues: map | list | null (optional, map <= 200 keys or list <= 50 items) - Recorded lab measurements
+//   - calcAnswers: map | list | null (optional, map <= 50 keys or list <= 50 items) - Student calculation answers
+//   - report: map | string | list | null (optional; objective/observation/explanation/conclusion <= 10000 chars each, string <= 20000 chars)
+//   - snapshotDataUrl: string | null (optional, raster image data URL <= 350000 chars or http(s) URL <= 2048 chars)
+//   - score: number | null (optional, teacher-only, 0..10) - Grade score (forbidden for students)
+//   - feedback: string | null (optional, teacher-only, 0..1000 chars) - Teacher feedback (forbidden for students)
+//   - submittedAt: timestamp | ISO-8601 string | null (optional, recent if timestamp when newly submitted)
+//   - gradedAt: timestamp | ISO-8601 string | null (optional, teacher-only, recent if timestamp when newly graded)
+//   - updatedAt: timestamp | ISO-8601 string (required, recent if timestamp on create/change)
+//
+// Note on Firestore Rules Limitations:
+//   - CEL does not support loops over arbitrary nested map/list values; top-level key/element bounds
+//     are enforced alongside Firestore's 1 MiB document size ceiling.
+//   - Teacher privilege relies strictly on the server-minted Firebase Auth custom claim
+//     `request.auth.token.role == 'teacher'`.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if authenticated user is a verified teacher via trusted Auth custom claims
+    function isVerifiedTeacher() {
+      return isAuthenticated() &&
+        'role' in request.auth.token &&
+        request.auth.token.role == 'teacher';
+    }
+
+    // Check if user owns the resource by document ID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user owns the existing document based on its uid field
+    function isDocOwner() {
+      return isAuthenticated() &&
+        resource != null &&
+        resource.data.uid == request.auth.uid;
+    }
+
+    // Verify uid field matches caller on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist on the given document map
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate the given document map contains only allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Ensure none of the specified immutable fields were added, changed, or removed
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string type and bounded length
+    function isValidString(val, minLen, maxLen) {
+      return val is string &&
+        val.size() >= minLen &&
+        val.size() <= maxLen;
+    }
+
+    // Validate optional or nullable string field with bounded length
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    // Validate Firestore document ID format (prevents path-segment traversal)
+    function isValidDocId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches("^[A-Za-z0-9_-]+$");
+    }
+
+    // Validate Auth UID string (bounded, no path separators or dot segments)
+    function isValidUid(uid) {
+      return uid is string &&
+        uid.size() >= 1 &&
+        uid.size() <= 128 &&
+        !uid.matches(".*/.*") &&
+        uid != '.' &&
+        uid != '..';
+    }
+
+    // Validate user code (e.g. 'KH-XXXXXX')
+    function isValidUserCode(code) {
+      return code is string &&
+        code.size() >= 3 &&
+        code.size() <= 32 &&
+        code.matches("^[A-Za-z0-9_-]{3,32}$");
+    }
+
+    // Validate username handle (bounded, safe characters, no '..')
+    function isValidUsername(uname) {
+      return uname is string &&
+        uname.size() >= 2 &&
+        uname.size() <= 40 &&
+        uname.matches("^[a-zA-Z0-9._-]{2,40}$") &&
+        !uname.matches(".*\\.\\..*");
+    }
+
+    // Validate HTTP(S) URL with length limit
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate optional or empty HTTP(S) URL field
+    function isValidOptionalUrl(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] == '' ||
+        isValidUrl(data[field]);
+    }
+
+    // Validate email format with RFC-compatible max length
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate ISO 8601 full timestamp string (YYYY-MM-DDTHH:MM:SS(.ssssss)?(Z|±HH:MM))
+    function isValidIsoTimestampString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 19 &&
+        dateStr.size() <= 35 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$");
+    }
+
+    // Validate ISO 8601 date or datetime string format (format-only check for dueAt)
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() <= 35 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,6})?)?(Z|[+-]\\d{2}:\\d{2})?)?$");
+    }
+
+    // Validate optional dueAt field (timestamp or ISO date string or null/empty)
+    function isValidDueAt(data) {
+      return !('dueAt' in data) ||
+        data.dueAt == null ||
+        data.dueAt == '' ||
+        data.dueAt is timestamp ||
+        isValidDateString(data.dueAt);
+    }
+
+    // Validate middle-school grade level (6..9 integer)
+    function isValidGrade(grade) {
+      return grade is int && grade >= 6 && grade <= 9;
+    }
+
+    // Validate list type and max element count
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate UID list (bounded list + boundary element sanity checks)
+    function isValidUidList(listVal, maxSize) {
+      return isValidList(listVal, maxSize) &&
+        (listVal.size() == 0 ||
+         (isValidUid(listVal[0]) && isValidUid(listVal[listVal.size() - 1])));
+    }
+
+    // Validate student summary object list (bounded list + boundary map checks)
+    function isValidStudentSummaryList(listVal, maxSize) {
+      return isValidList(listVal, maxSize) &&
+        (listVal.size() == 0 ||
+         (listVal[0] is map && listVal[0].keys().size() <= 12 &&
+          listVal[listVal.size() - 1] is map && listVal[listVal.size() - 1].keys().size() <= 12));
+    }
+
+    // Validate timestamp or strict ISO-8601 timestamp string
+    function isValidTimestampValue(val) {
+      return val is timestamp || isValidIsoTimestampString(val);
+    }
+
+    // Validate optional timestamp / ISO-8601 timestamp field
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidTimestampValue(data[field]);
+    }
+
+    // Validate timestamp is recent (within last 5 minutes and not in the future)
+    function isRecent(time) {
+      return time is timestamp &&
+        time > request.time - duration.value(5, 'm') &&
+        time <= request.time;
+    }
+
+    // Validate newly written timestamp: enforces isRecent() when Firestore timestamp, or strict ISO-8601 string
+    function isValidFreshTimestamp(val) {
+      return isRecent(val) || isValidIsoTimestampString(val);
+    }
+
+    // Validate that caller is authorized to assign the given role on create
+    function isAllowedRoleForCaller(role) {
+      return role == 'student' || (role == 'teacher' && isVerifiedTeacher());
+    }
+
+    // Validate optional raster image snapshotDataUrl (<= 350000 chars) or HTTP(S) URL
+    function isValidSnapshotDataUrl(data) {
+      return !('snapshotDataUrl' in data) ||
+        data.snapshotDataUrl == null ||
+        data.snapshotDataUrl == '' ||
+        (data.snapshotDataUrl is string &&
+         data.snapshotDataUrl.size() <= 350000 &&
+         (
+           (data.snapshotDataUrl.size() > 22 && data.snapshotDataUrl[0:22] == 'data:image/png;base64,') ||
+           (data.snapshotDataUrl.size() > 23 && data.snapshotDataUrl[0:23] == 'data:image/jpeg;base64,') ||
+           (data.snapshotDataUrl.size() > 22 && data.snapshotDataUrl[0:22] == 'data:image/jpg;base64,') ||
+           (data.snapshotDataUrl.size() > 23 && data.snapshotDataUrl[0:23] == 'data:image/webp;base64,') ||
+           isValidUrl(data.snapshotDataUrl)
+         ));
+    }
+
+    // Check if submissionId ends with '_' + uid without regex metacharacter risks
+    function endsWithUidSuffix(submissionId, uid) {
+      return submissionId.size() > uid.size() + 1 &&
+        submissionId[submissionId.size() - uid.size() - 1 : submissionId.size()] == '_' + uid;
+    }
+
+    // ===============================================================
+    // Cross-Collection Relationship Helpers
+    // ===============================================================
+
+    // Check if the authenticated student is enrolled in the specified class
+    // Note: avoids regex inside list-evaluated query paths for Firestore query planner compatibility
+    function isStudentInClass(classId) {
+      return classId is string &&
+        classId.size() > 0 &&
+        classId.size() <= 128 &&
+        exists(/databases/$(database)/documents/classes/$(classId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)).data.studentIds;
+    }
+
+    // Check if an assignment's optional classId references an existing class owned by the caller
+    function ownsReferencedClassIfPresent(data) {
+      return !('classId' in data) ||
+        data.classId == null ||
+        data.classId == '' ||
+        (isValidDocId(data.classId) &&
+         exists(/databases/$(database)/documents/classes/$(data.classId)) &&
+         get(/databases/$(database)/documents/classes/$(data.classId)).data.teacherId == request.auth.uid);
+    }
+
+    // Check if the authenticated user is the owning teacher of the parent assignment
+    // Note: avoids regex inside list-evaluated query paths for Firestore query planner compatibility
+    function isAssignmentTeacher(assignmentId) {
+      return assignmentId is string &&
+        assignmentId.size() > 0 &&
+        assignmentId.size() <= 128 &&
+        exists(/databases/$(database)/documents/assignments/$(assignmentId)) &&
+        get(/databases/$(database)/documents/assignments/$(assignmentId)).data.teacherId == request.auth.uid;
+    }
+
+    // Check if the authenticated student is assigned via assignment data (directly or via class)
+    function isAssignedInAssignmentData(assignmentData) {
+      return (assignmentData.assignedStudentIds is list &&
+              request.auth.uid in assignmentData.assignedStudentIds) ||
+        ('classId' in assignmentData && isStudentInClass(assignmentData.classId));
+    }
+
+    // Ensure submission classId (if set) matches the parent assignment's classId
+    function submissionClassMatchesAssignment(data, assignmentData) {
+      return !('classId' in data) ||
+        data.classId == null ||
+        data.classId == '' ||
+        ('classId' in assignmentData && data.classId == assignmentData.classId);
+    }
+
+    // Verify parent assignment exists, caller is assigned to it, and classId is consistent
+    function isValidStudentForAssignment(assignmentId, data) {
+      return isValidDocId(assignmentId) &&
+        exists(/databases/$(database)/documents/assignments/$(assignmentId)) &&
+        isAssignedInAssignmentData(get(/databases/$(database)/documents/assignments/$(assignmentId)).data) &&
+        submissionClassMatchesAssignment(data, get(/databases/$(database)/documents/assignments/$(assignmentId)).data);
+    }
+
+    // Validate submission report content (map with bounded standard sections, or bounded string/list)
+    function isValidSubmissionReport(data) {
+      return !('report' in data) ||
+        data.report == null ||
+        (data.report is string && data.report.size() <= 20000) ||
+        (data.report is list && data.report.size() <= 30) ||
+        (data.report is map &&
+         data.report.keys().size() <= 30 &&
+         isValidOptionalString(data.report, 'objective', 0, 10000) &&
+         isValidOptionalString(data.report, 'observation', 0, 10000) &&
+         isValidOptionalString(data.report, 'explanation', 0, 10000) &&
+         isValidOptionalString(data.report, 'conclusion', 0, 10000));
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return hasOnlyAllowedFields(data, [
+          'uid', 'userCode', 'username', 'email', 'displayName',
+          'role', 'school', 'className', 'photoURL', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'uid', 'userCode', 'username', 'email', 'displayName',
+          'role', 'createdAt'
+        ]) &&
+        data.uid == uid &&
+        isValidUid(data.uid) &&
+        isValidUserCode(data.userCode) &&
+        isValidUsername(data.username) &&
+        isValidEmail(data.email) &&
+        isValidString(data.displayName, 1, 100) &&
+        data.role in ['student', 'teacher'] &&
+        isValidOptionalString(data, 'school', 0, 120) &&
+        isValidOptionalString(data, 'className', 0, 60) &&
+        isValidOptionalUrl(data, 'photoURL') &&
+        isValidTimestampValue(data.createdAt) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidUserLookup(data) {
+      return hasOnlyAllowedFields(data, [
+          'uid', 'userCode', 'username', 'displayName', 'role', 'school', 'className'
+        ]) &&
+        hasRequiredFields(data, [
+          'uid', 'userCode', 'username', 'displayName', 'role'
+        ]) &&
+        isValidUid(data.uid) &&
+        isValidUserCode(data.userCode) &&
+        isValidUsername(data.username) &&
+        isValidString(data.displayName, 1, 100) &&
+        data.role in ['student', 'teacher'] &&
+        isValidOptionalString(data, 'school', 0, 120) &&
+        isValidOptionalString(data, 'className', 0, 60);
+    }
+
+    function isValidClass(data) {
+      return hasOnlyAllowedFields(data, [
+          'name', 'grade', 'joinCode', 'teacherId', 'teacherName',
+          'studentIds', 'students', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'name', 'grade', 'joinCode', 'teacherId', 'teacherName',
+          'studentIds', 'students', 'createdAt'
+        ]) &&
+        isValidString(data.name, 1, 100) &&
+        isValidGrade(data.grade) &&
+        isValidString(data.joinCode, 4, 20) &&
+        data.joinCode.matches("^[A-Za-z0-9_-]{4,20}$") &&
+        isValidUid(data.teacherId) &&
+        isValidString(data.teacherName, 1, 100) &&
+        isValidUidList(data.studentIds, 200) &&
+        isValidStudentSummaryList(data.students, 200) &&
+        isValidTimestampValue(data.createdAt);
+    }
+
+    function isValidAssignment(data) {
+      return hasOnlyAllowedFields(data, [
+          'title', 'teacherId', 'teacherName', 'classId', 'className',
+          'targetType', 'assignedStudentIds', 'assignedStudents',
+          'experimentId', 'subject', 'grade', 'lessonCode', 'dueAt',
+          'table', 'calculations', 'reportSections', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'title', 'teacherId', 'teacherName',
+          'assignedStudentIds', 'experimentId', 'subject', 'grade', 'createdAt'
+        ]) &&
+        isValidString(data.title, 1, 200) &&
+        isValidUid(data.teacherId) &&
+        isValidString(data.teacherName, 1, 100) &&
+        isValidOptionalString(data, 'classId', 0, 128) &&
+        isValidOptionalString(data, 'className', 0, 100) &&
+        (!('targetType' in data) ||
+         data.targetType == null ||
+         data.targetType in ['class', 'students', 'student', 'individual', 'selected', 'both', 'mixed']) &&
+        isValidUidList(data.assignedStudentIds, 200) &&
+        (!('assignedStudents' in data) ||
+         data.assignedStudents == null ||
+         isValidStudentSummaryList(data.assignedStudents, 200)) &&
+        isValidString(data.experimentId, 1, 100) &&
+        data.subject in ['physics', 'chemistry', 'biology'] &&
+        isValidGrade(data.grade) &&
+        isValidOptionalString(data, 'lessonCode', 0, 40) &&
+        isValidDueAt(data) &&
+        (!('table' in data) ||
+         data.table == null ||
+         (data.table is map && data.table.keys().size() <= 20) ||
+         (data.table is list && data.table.size() <= 50)) &&
+        (!('calculations' in data) ||
+         data.calculations == null ||
+         (data.calculations is list && data.calculations.size() <= 30) ||
+         (data.calculations is map && data.calculations.keys().size() <= 30)) &&
+        (!('reportSections' in data) ||
+         data.reportSections == null ||
+         (data.reportSections is list && data.reportSections.size() <= 20) ||
+         (data.reportSections is map && data.reportSections.keys().size() <= 20)) &&
+        isValidTimestampValue(data.createdAt);
+    }
+
+    function isValidSubmission(data, submissionId) {
+      return hasOnlyAllowedFields(data, [
+          'assignmentId', 'classId', 'studentId', 'studentCode',
+          'studentUsername', 'studentName', 'studentSchool', 'studentClass',
+          'status', 'tableValues', 'calcAnswers', 'report', 'snapshotDataUrl',
+          'score', 'feedback', 'submittedAt', 'gradedAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'assignmentId', 'studentId', 'studentName', 'status', 'updatedAt'
+        ]) &&
+        isValidDocId(data.assignmentId) &&
+        isValidOptionalString(data, 'classId', 0, 128) &&
+        isValidUid(data.studentId) &&
+        submissionId == data.assignmentId + '_' + data.studentId &&
+        isValidOptionalString(data, 'studentCode', 0, 32) &&
+        isValidOptionalString(data, 'studentUsername', 0, 40) &&
+        isValidString(data.studentName, 1, 100) &&
+        isValidOptionalString(data, 'studentSchool', 0, 120) &&
+        isValidOptionalString(data, 'studentClass', 0, 60) &&
+        data.status in ['draft', 'submitted', 'graded'] &&
+        (!('tableValues' in data) ||
+         data.tableValues == null ||
+         (data.tableValues is map && data.tableValues.keys().size() <= 200) ||
+         (data.tableValues is list && data.tableValues.size() <= 50)) &&
+        (!('calcAnswers' in data) ||
+         data.calcAnswers == null ||
+         (data.calcAnswers is map && data.calcAnswers.keys().size() <= 50) ||
+         (data.calcAnswers is list && data.calcAnswers.size() <= 50)) &&
+        isValidSubmissionReport(data) &&
+        isValidSnapshotDataUrl(data) &&
+        (!('score' in data) ||
+         data.score == null ||
+         (data.score is number && data.score >= 0 && data.score <= 10)) &&
+        (!('feedback' in data) ||
+         data.feedback == null ||
+         (data.feedback is string && data.feedback.size() <= 1000)) &&
+        isValidOptionalTimestamp(data, 'submittedAt') &&
+        isValidOptionalTimestamp(data, 'gradedAt') &&
+        isValidTimestampValue(data.updatedAt);
+    }
+
+    // Submission create helper: validate submittedAt consistency on initial write
+    function isValidStudentSubmittedAtOnCreate() {
+      return (request.resource.data.status == 'draft' &&
+              (!('submittedAt' in request.resource.data) || request.resource.data.submittedAt == null)) ||
+        (request.resource.data.status == 'submitted' &&
+         (!('submittedAt' in request.resource.data) ||
+          request.resource.data.submittedAt == null ||
+          isValidFreshTimestamp(request.resource.data.submittedAt)));
+    }
+
+    // Submission update helper: student editing own ungraded submission
+    function isValidStudentSubmittedAtOnUpdate() {
+      return (request.resource.data.status == 'draft' &&
+              (!('submittedAt' in request.resource.data) || request.resource.data.submittedAt == null)) ||
+        (request.resource.data.status == 'submitted' &&
+         (!('submittedAt' in request.resource.data) ||
+          request.resource.data.submittedAt == null ||
+          isValidFreshTimestamp(request.resource.data.submittedAt) ||
+          ('submittedAt' in resource.data && request.resource.data.submittedAt == resource.data.submittedAt)));
+    }
+
+    function isStudentSubmissionUpdate(submissionId) {
+      return isAuthenticated() &&
+        resource.data.studentId == request.auth.uid &&
+        request.resource.data.studentId == request.auth.uid &&
+        isValidSubmission(request.resource.data, submissionId) &&
+        resource.data.status != 'graded' &&
+        request.resource.data.status in ['draft', 'submitted'] &&
+        areImmutableFieldsUnchanged([
+          'assignmentId', 'studentId', 'classId', 'score', 'feedback', 'gradedAt'
+        ]) &&
+        !request.resource.data.keys().hasAny(['score', 'feedback', 'gradedAt']) &&
+        isValidStudentForAssignment(resource.data.assignmentId, request.resource.data) &&
+        isValidStudentSubmittedAtOnUpdate() &&
+        (request.resource.data.updatedAt == resource.data.updatedAt ||
+         isValidFreshTimestamp(request.resource.data.updatedAt));
+    }
+
+    // Submission update helper: verified teacher grading a student submission
+    function isValidTeacherGradedAtOnUpdate() {
+      return !('gradedAt' in request.resource.data) ||
+        request.resource.data.gradedAt == null ||
+        isValidFreshTimestamp(request.resource.data.gradedAt) ||
+        ('gradedAt' in resource.data && request.resource.data.gradedAt == resource.data.gradedAt);
+    }
+
+    function isTeacherGradingUpdate(submissionId) {
+      return isVerifiedTeacher() &&
+        isAssignmentTeacher(resource.data.assignmentId) &&
+        isValidSubmission(request.resource.data, submissionId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'score', 'feedback', 'status', 'gradedAt', 'updatedAt'
+        ]) &&
+        request.resource.data.status == 'graded' &&
+        'score' in request.resource.data &&
+        request.resource.data.score is number &&
+        request.resource.data.score >= 0 &&
+        request.resource.data.score <= 10 &&
+        (!('feedback' in request.resource.data) ||
+         request.resource.data.feedback == null ||
+         (request.resource.data.feedback is string && request.resource.data.feedback.size() <= 1000)) &&
+        isValidTeacherGradedAtOnUpdate() &&
+        (request.resource.data.updatedAt == resource.data.updatedAt ||
+         isValidFreshTimestamp(request.resource.data.updatedAt));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. User Profiles (Private PII — strict owner-only access, no listing or deletion)
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, uid) &&
+        isAllowedRoleForCaller(request.resource.data.role) &&
+        isValidFreshTimestamp(request.resource.data.createdAt) &&
+        (!('updatedAt' in request.resource.data) ||
+         request.resource.data.updatedAt == null ||
+         isValidFreshTimestamp(request.resource.data.updatedAt));
+
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        isValidUser(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['uid', 'userCode', 'email', 'role', 'createdAt']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'username', 'school', 'className', 'photoURL', 'updatedAt'
+        ]) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.userCode == resource.data.userCode &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        (!('updatedAt' in request.resource.data) ||
+         request.resource.data.updatedAt == null ||
+         ('updatedAt' in resource.data && request.resource.data.updatedAt == resource.data.updatedAt) ||
+         isValidFreshTimestamp(request.resource.data.updatedAt));
+
+      allow delete: if false;
+    }
+
+    // 2a. User Code Lookup Index (Exact-key get by owner or verified teacher; list denied)
+    match /user_codes/{code} {
+      allow get: if isAuthenticated() && (
+        isVerifiedTeacher() ||
+        (resource != null && resource.data.uid == request.auth.uid)
+      );
+      allow list: if false;
+
+      allow create: if isAuthenticated() &&
+        isValidUserCode(code) &&
+        request.resource.data.uid == request.auth.uid &&
+        uidUnchanged() &&
+        isValidUserLookup(request.resource.data) &&
+        request.resource.data.userCode.upper() == code.upper() &&
+        isAllowedRoleForCaller(request.resource.data.role);
+
+      allow update: if isDocOwner() &&
+        uidNotModified() &&
+        isValidUserLookup(request.resource.data) &&
+        areImmutableFieldsUnchanged(['uid', 'userCode', 'role']) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.userCode == resource.data.userCode &&
+        request.resource.data.role == resource.data.role;
+
+      allow delete: if isDocOwner();
+    }
+
+    // 2b. Username Lookup Index (Exact-key get by owner or verified teacher; list denied)
+    match /usernames/{uname} {
+      allow get: if isAuthenticated() && (
+        isVerifiedTeacher() ||
+        (resource != null && resource.data.uid == request.auth.uid)
+      );
+      allow list: if false;
+
+      allow create: if isAuthenticated() &&
+        isValidUsername(uname) &&
+        request.resource.data.uid == request.auth.uid &&
+        uidUnchanged() &&
+        isValidUserLookup(request.resource.data) &&
+        request.resource.data.username.lower() == uname.lower() &&
+        isAllowedRoleForCaller(request.resource.data.role);
+
+      allow update: if isDocOwner() &&
+        uidNotModified() &&
+        isValidUserLookup(request.resource.data) &&
+        areImmutableFieldsUnchanged(['uid', 'username', 'userCode', 'role']) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.username == resource.data.username &&
+        request.resource.data.userCode == resource.data.userCode &&
+        request.resource.data.role == resource.data.role;
+
+      allow delete: if isDocOwner();
+    }
+
+    // 3. Classes (Verified teacher manages own classes; enrolled students read-only)
+    match /classes/{classId} {
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        request.auth.uid in resource.data.studentIds
+      );
+
+      allow create: if isVerifiedTeacher() &&
+        isValidDocId(classId) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        isValidClass(request.resource.data) &&
+        isValidFreshTimestamp(request.resource.data.createdAt);
+
+      allow update: if isVerifiedTeacher() &&
+        resource.data.teacherId == request.auth.uid &&
+        isValidClass(request.resource.data) &&
+        areImmutableFieldsUnchanged(['teacherId', 'createdAt']) &&
+        request.resource.data.teacherId == resource.data.teacherId &&
+        request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if isVerifiedTeacher() &&
+        resource.data.teacherId == request.auth.uid;
+    }
+
+    // 4. Assignments (Verified teacher manages own assignments; assigned/enrolled students read-only)
+    match /assignments/{assignmentId} {
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        request.auth.uid in resource.data.assignedStudentIds ||
+        isStudentInClass(resource.data.classId)
+      );
+
+      allow create: if isVerifiedTeacher() &&
+        isValidDocId(assignmentId) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        isValidAssignment(request.resource.data) &&
+        ownsReferencedClassIfPresent(request.resource.data) &&
+        isValidFreshTimestamp(request.resource.data.createdAt);
+
+      allow update: if isVerifiedTeacher() &&
+        resource.data.teacherId == request.auth.uid &&
+        isValidAssignment(request.resource.data) &&
+        ownsReferencedClassIfPresent(request.resource.data) &&
+        areImmutableFieldsUnchanged(['teacherId', 'createdAt']) &&
+        request.resource.data.teacherId == resource.data.teacherId &&
+        request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if isVerifiedTeacher() &&
+        resource.data.teacherId == request.auth.uid;
+    }
+
+    // 5. Submissions (Composite ID: `${assignmentId}_${studentUid}`)
+    match /submissions/{submissionId} {
+      // Allow student to check own submission doc (including non-existent check before first draft),
+      // or read own existing submission; allow parent assignment teacher to read student submissions.
+      allow get: if isAuthenticated() && (
+        (resource == null && endsWithUidSuffix(submissionId, request.auth.uid)) ||
+        (resource != null && (
+          resource.data.studentId == request.auth.uid ||
+          isAssignmentTeacher(resource.data.assignmentId)
+        ))
+      );
+
+      // List queries must be constrained by studentId == uid (student) or assignmentId == ownedAssignmentId (teacher)
+      allow list: if isAuthenticated() && (
+        resource.data.studentId == request.auth.uid ||
+        isAssignmentTeacher(resource.data.assignmentId)
+      );
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.studentId == request.auth.uid &&
+        submissionId == request.resource.data.assignmentId + '_' + request.auth.uid &&
+        isValidSubmission(request.resource.data, submissionId) &&
+        request.resource.data.status in ['draft', 'submitted'] &&
+        !request.resource.data.keys().hasAny(['score', 'feedback', 'gradedAt']) &&
+        isValidStudentForAssignment(request.resource.data.assignmentId, request.resource.data) &&
+        isValidStudentSubmittedAtOnCreate() &&
+        isValidFreshTimestamp(request.resource.data.updatedAt);
+
+      allow update: if isStudentSubmissionUpdate(submissionId) ||
+        isTeacherGradingUpdate(submissionId);
+
+      allow delete: if isVerifiedTeacher() &&
+        isAssignmentTeacher(resource.data.assignmentId);
+    }
+
+    // 6. Default Deny — reject all access to any other collection or subcollection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
