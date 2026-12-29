@@ -479,6 +479,38 @@ function createMainWindow(startUrl) {
 
   mainWindow.webContents.once('did-finish-load', () => {
     markBootHealthy(userDataDir);
+
+    // Silent background Delta check 4s after launch (non-intrusive banner only if an update exists)
+    if (process.env.KH3D_SMOKE_TEST !== '1') {
+      setTimeout(() => {
+        if (!mainWindow || mainWindow.isDestroyed() || !activeBundle) return;
+        checkDeltaUpdate({
+          updateBaseUrl: desktopSettings.updateUrl || DEFAULT_DELTA_URL,
+          currentContentVersion: activeBundle.contentVersion ?? app.getVersion(),
+          shellVersion: app.getVersion(),
+          activeDistDir: activeBundle.distDir,
+          activeServerDir: activeBundle.serverDir,
+          userDataDir
+        })
+          .then((plan) => {
+            if (!plan.hasUpdate || !mainWindow || mainWindow.isDestroyed()) return;
+            if (!plan.requiresShellUpdate) pendingDeltaPlan = plan;
+            mainWindow.webContents.send('updater:available', {
+              latestContentVersion: plan.latestContentVersion,
+              requiresShellUpdate: Boolean(plan.requiresShellUpdate),
+              minShellVersion: plan.minShellVersion || '1.0.0',
+              changedFiles: plan.changedFiles ?? 0,
+              totalFiles: plan.totalFiles ?? 0,
+              downloadBytes: plan.downloadBytes ?? 0,
+              savedPercent: plan.savedPercent ?? 0,
+              notes: plan.notes || ''
+            });
+          })
+          .catch(() => {
+            // Stay silent when offline (classroom LAN without Internet)
+          });
+      }, 4000);
+    }
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

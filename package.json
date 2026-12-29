@@ -3,7 +3,7 @@
   "description": "KhoaHoc3D THCS — Phòng thí nghiệm Khoa học tự nhiên 3D lớp 6–9",
   "author": "KhoaHoc3D THCS",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "main": "electron/main.mjs",
   "scripts": {
@@ -19,7 +19,9 @@
     "desktop:build": "npm run build && electron-builder --win",
     "update:keygen": "node scripts/generate-update-keys.mjs",
     "release:delta": "npm run build && node scripts/build-delta-release.mjs",
-    "release:publish-delta": "npm run build && node scripts/publish-delta-github.mjs"
+    "release:publish-delta": "npm run build && node scripts/publish-delta-github.mjs",
+    "release:sync-lan": "node scripts/sync-lan-installers.mjs",
+    "release:all": "node scripts/release-all.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

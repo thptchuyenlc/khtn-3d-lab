@@ -33,12 +33,14 @@ export function Header({
   onOpenAuth,
   onLogout,
   desktopStatus,
+  hasUpdateNotice,
   onOpenDesktopLan
 }: {
   profile: UserProfile | null;
   onOpenAuth: () => void;
   onLogout: () => void;
   desktopStatus?: DesktopServerStatus | null;
+  hasUpdateNotice?: boolean;
   onOpenDesktopLan?: () => void;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -106,6 +108,9 @@ export function Header({
                 <WifiOff className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               )}
               <span>{desktopStatus.lanEnabled ? 'LAN: Bật' : 'Offline'}</span>
+              {hasUpdateNotice && (
+                <span className="h-2 w-2 rounded-full bg-blue-600" title="Có bản cập nhật mới" aria-label="Có bản cập nhật mới" />
+              )}
             </button>
           )}
           {profile ? (

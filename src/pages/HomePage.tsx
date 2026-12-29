@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Compass,
   Dna,
+  Download,
   FlaskConical,
   Search,
   ShieldCheck
@@ -105,6 +106,17 @@ export default function HomePage() {
                 <ClipboardList className="h-4 w-4 text-sky-400" aria-hidden="true" />
                 <span>Giao & Nộp bài 3D</span>
               </Link>
+              {!window.khoahocDesktop?.isDesktop && (
+                <a
+                  href="https://github.com/thptchuyenlc/khtn-3d-lab/releases/latest"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-bold text-blue-800 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                >
+                  <Download className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                  <span>Tải App Windows (.exe)</span>
+                </a>
+              )}
             </div>
           </div>
 

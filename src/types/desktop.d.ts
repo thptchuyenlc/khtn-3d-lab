@@ -93,6 +93,17 @@ export interface DesktopDeltaApplyResult {
   savedPercent: number;
 }
 
+export interface DesktopAvailableUpdate {
+  latestContentVersion: string;
+  requiresShellUpdate: boolean;
+  minShellVersion: string;
+  changedFiles: number;
+  totalFiles: number;
+  downloadBytes: number;
+  savedPercent: number;
+  notes: string;
+}
+
 export interface KhoaHocDesktopBridge {
   isDesktop: boolean;
   getServerStatus: () => Promise<DesktopServerStatus>;
@@ -114,6 +125,7 @@ export interface KhoaHocDesktopBridge {
   rollbackDeltaPatch: () => Promise<void>;
   onUpdateProgress: (callback: (progress: DesktopUpdateProgress) => void) => () => void;
   onOpenUpdatesPanel: (callback: () => void) => () => void;
+  onUpdateAvailable: (callback: (info: DesktopAvailableUpdate) => void) => () => void;
 }
 
 declare global {

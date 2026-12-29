@@ -9,7 +9,7 @@ import {
   quickDemoLogin,
   type BackendMode
 } from './services/authAndStore';
-import type { DesktopServerStatus } from './types/desktop';
+import type { DesktopAvailableUpdate, DesktopServerStatus } from './types/desktop';
 import type { UserProfile } from './types/science';
 
 const DesktopLanModal = lazy(() =>
@@ -40,12 +40,14 @@ export default function App() {
   const [desktopStatus, setDesktopStatus] = useState<DesktopServerStatus | null>(null);
   const [desktopLanOpen, setDesktopLanOpen] = useState(false);
   const [desktopTab, setDesktopTab] = useState<'lan' | 'updates'>('lan');
+  const [availableUpdate, setAvailableUpdate] = useState<DesktopAvailableUpdate | null>(null);
 
   useEffect(() => {
     let alive = true;
     const desktop = window.khoahocDesktop;
     let unsubscribe: (() => void) | undefined;
     let unsubOpenUpdates: (() => void) | undefined;
+    let unsubUpdateAvailable: (() => void) | undefined;
     if (desktop?.isDesktop) {
       desktop
         .getServerStatus()
@@ -64,6 +66,9 @@ export default function App() {
           setDesktopLanOpen(true);
         }
       });
+      unsubUpdateAvailable = desktop.onUpdateAvailable?.((info) => {
+        if (alive) setAvailableUpdate(info);
+      });
     }
     fetchCurrentUser()
       .then(({ user, mode }) => {
@@ -80,6 +85,7 @@ export default function App() {
       alive = false;
       unsubscribe?.();
       unsubOpenUpdates?.();
+      unsubUpdateAvailable?.();
     };
   }, []);
 
@@ -101,11 +107,43 @@ export default function App() {
           onOpenAuth={() => setAuthOpen(true)}
           onLogout={() => void handleLogout()}
           desktopStatus={desktopStatus}
+          hasUpdateNotice={Boolean(availableUpdate)}
           onOpenDesktopLan={() => {
-            setDesktopTab('lan');
+            setDesktopTab(availableUpdate ? 'updates' : 'lan');
             setDesktopLanOpen(true);
           }}
         />
+        {availableUpdate && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-blue-200 bg-blue-50 px-4 py-1.5 text-xs text-blue-950">
+            <span className="font-semibold">
+              Đã có bản cập nhật <strong>v{availableUpdate.latestContentVersion}</strong>
+              {!availableUpdate.requiresShellUpdate && availableUpdate.downloadBytes > 0
+                ? ` (chỉ tải ${(availableUpdate.downloadBytes / 1024).toFixed(1)} KB, tiết kiệm ${availableUpdate.savedPercent}%)`
+                : ' (cập nhật bộ cài .exe)'}
+              {availableUpdate.notes ? ` — ${availableUpdate.notes}` : ''}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDesktopTab('updates');
+                  setDesktopLanOpen(true);
+                }}
+                className="rounded-lg bg-blue-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-800"
+              >
+                Cập nhật ngay
+              </button>
+              <button
+                type="button"
+                onClick={() => setAvailableUpdate(null)}
+                aria-label="Ẩn thông báo cập nhật"
+                className="rounded-lg px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+              >
+                Để sau
+              </button>
+            </div>
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-hidden">
           <ErrorBoundary scopeLabel="ứng dụng">
             <Suspense fallback={<PageFallback />}>

@@ -54,6 +54,24 @@ Máy chủ nội bộ tự động phục vụ bản cập nhật tại:
 
 ---
 
+## Quy trình phát hành KÉP 1 lệnh (Cho cả Người cũ lẫn Người mới)
+
+Khi muốn ra một mốc phiên bản mới (ví dụ `1.0.2` hoặc `1.1.0`) để **máy cũ chỉ tải Delta ~KB** đồng thời **người dùng mới có ngay bộ cài `.exe` mới nhất**, chạy duy nhất 1 lệnh:
+
+```powershell
+npm run release:all -- --version=1.0.2 --notes="Mô tả nội dung phiên bản mới"
+```
+
+Lệnh này tự động thực hiện trọn gói:
+1. Cập nhật `"version"` trong `package.json` và build `dist/`.
+2. Ký Ed25519 và đẩy phần Delta mới (~KB) lên nhánh `updates` của GitHub.
+3. Đẩy tag `v1.0.2` lên GitHub → **GitHub Actions (`.github/workflows/release-desktop.yml`)** tự động build trên máy chủ Windows của GitHub và đăng đủ 4 tệp (`Setup.exe`, `.blockmap`, `latest.yml`, `Portable.exe`) lên đường link cố định:
+   - **Link tải luôn trỏ bản mới nhất cho người dùng mới:** `https://github.com/thptchuyenlc/khtn-3d-lab/releases/latest`
+
+*(Nếu muốn phát hành bộ cài cục bộ trong mạng LAN nội bộ sau `npm run desktop:build`, chạy thêm `npm run release:sync-lan` để đồng bộ file `.exe` vào `/updates/`).*
+
+---
+
 ## Quy trình B: Cập nhật vỏ Desktop `.exe` (Tầng 2 — Differential `.blockmap`)
 
 Chỉ cần làm khi bạn nâng cấp phiên bản Electron hoặc sửa file trong thư mục `electron/`:

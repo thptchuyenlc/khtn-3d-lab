@@ -36,5 +36,11 @@ contextBridge.exposeInMainWorld('khoahocDesktop', {
     const handler = () => callback();
     ipcRenderer.on('desktop:open-updates', handler);
     return () => ipcRenderer.removeListener('desktop:open-updates', handler);
+  },
+  onUpdateAvailable: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('updater:available', handler);
+    return () => ipcRenderer.removeListener('updater:available', handler);
   }
 });
