@@ -930,6 +930,816 @@ class DnaReplicationScene extends BaseLabScene {
   }
 }
 
+// ============================================================================
+// 17. KHTN 9 — Bài 42: Quần thể sinh vật trên cạn ở Rừng mưa nhiệt đới 3D
+// ============================================================================
+type DistributionMode = 'group' | 'uniform' | 'random';
+type AgeGroup = 'juvenile' | 'adult' | 'elder';
+
+interface DeerActor {
+  root: THREE.Group;
+  ring: THREE.Mesh;
+  ageGroup: AgeGroup;
+  baseScale: number;
+  phase: number;
+  groupTarget: THREE.Vector3;
+  uniformTarget: THREE.Vector3;
+  randomTarget: THREE.Vector3;
+  wanderRadius: number;
+}
+
+class RainforestPopulationScene extends BaseLabScene {
+  private density = 16;
+  private distribution: DistributionMode = 'group';
+  private rainfall = 80;
+  private showStrata = true;
+
+  private strataGroup!: THREE.Group;
+  private canopyMaterials: THREE.MeshStandardMaterial[] = [];
+  private canopyCrowns: { mesh: THREE.Object3D; baseRotZ: number; phase: number }[] = [];
+  private grassPatches: { mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; baseScale: number }[] = [];
+  private deerActors: DeerActor[] = [];
+  private flyers: { group: THREE.Group; radius: number; height: number; speed: number; phase: number }[] = [];
+  private sunbeams: THREE.Mesh[] = [];
+  private rainPoints!: THREE.Points;
+  private rainPositions!: Float32Array;
+  private rainMat!: THREE.PointsMaterial;
+  private streamShimmer!: THREE.Mesh;
+  private labelSprites: THREE.Sprite[] = [];
+
+  private simTime = 0;
+
+  constructor(container: HTMLElement, onTelemetry: (t: LabTelemetry) => void) {
+    super(
+      container,
+      onTelemetry,
+      {
+        overview: { pos: [6.5, 5.15, 7.65], target: [0.35, 1.35, 0] },
+        closeup: { pos: [1.85, 1.45, 3.45], target: [0.0, 0.42, 0.35] },
+        top: { pos: [0.0, 8.65, 1.25], target: [0, 0.15, 0] }
+      },
+      0x071a16
+    );
+
+    buildLabStage(this.scene, { showBench: false });
+
+    // Extra warm sunlight directional beam for lush tropical canopy depth
+    const sun = new THREE.DirectionalLight(0xfef3c7, 0.95);
+    sun.position.set(5.5, 9.0, 4.5);
+    this.scene.add(sun);
+
+    this.buildDioramaBase();
+    this.buildRainforestStrata();
+    this.buildForestFloorFlora();
+    this.buildTerrestrialPopulation();
+    this.buildCanopyFlyers();
+    this.buildClimateEffects();
+
+    this.setStep('b', true);
+    this.startLoop();
+  }
+
+  private getCarryingCapacity(): number {
+    return Math.round(10 + (this.rainfall / 100) * 14);
+  }
+
+  private buildDioramaBase(): void {
+    const baseGroup = new THREE.Group();
+    this.scene.add(baseGroup);
+
+    // Cutaway geological block (1 ha ecological plot = 5.4 x 5.4 units)
+    const bedrock = new THREE.Mesh(
+      new THREE.BoxGeometry(5.5, 0.38, 5.5),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92 })
+    );
+    bedrock.position.y = -0.52;
+    baseGroup.add(bedrock);
+
+    const lateriteSoil = new THREE.Mesh(
+      new THREE.BoxGeometry(5.52, 0.28, 5.52),
+      new THREE.MeshStandardMaterial({ color: 0x6b3a1e, roughness: 0.9 })
+    );
+    lateriteSoil.position.y = -0.2;
+    baseGroup.add(lateriteSoil);
+
+    const humusTop = new THREE.Mesh(
+      new THREE.BoxGeometry(5.56, 0.14, 5.56),
+      new THREE.MeshStandardMaterial({ color: 0x1c3f26, roughness: 0.88 })
+    );
+    humusTop.position.y = -0.02;
+    humusTop.receiveShadow = true;
+    baseGroup.add(humusTop);
+
+    // Subtle 1-hectare ecological survey grid
+    const grid = new THREE.GridHelper(5.2, 5, 0x34d399, 0x1d4d38);
+    grid.position.y = 0.056;
+    const gMat = grid.material as THREE.Material;
+    gMat.transparent = true;
+    gMat.opacity = 0.24;
+    baseGroup.add(grid);
+
+    // Winding tropical stream running across the plot
+    const streamShape = new THREE.Shape();
+    streamShape.moveTo(-2.72, -0.36);
+    streamShape.bezierCurveTo(-1.1, -0.78, 0.9, 0.56, 2.72, 0.14);
+    streamShape.lineTo(2.72, 0.68);
+    streamShape.bezierCurveTo(0.85, 1.08, -1.15, -0.22, -2.72, 0.16);
+    streamShape.closePath();
+
+    const streamGeo = new THREE.ShapeGeometry(streamShape, 24);
+    streamGeo.rotateX(-Math.PI / 2);
+    const streamMesh = new THREE.Mesh(
+      streamGeo,
+      new THREE.MeshPhysicalMaterial({
+        color: 0x0ea5e9,
+        roughness: 0.12,
+        metalness: 0.05,
+        transmission: 0.25,
+        transparent: true,
+        opacity: 0.86
+      })
+    );
+    streamMesh.position.y = 0.062;
+    baseGroup.add(streamMesh);
+
+    // Shimmer reflection plane on water
+    this.streamShimmer = new THREE.Mesh(
+      streamGeo,
+      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.16 })
+    );
+    this.streamShimmer.position.y = 0.068;
+    baseGroup.add(this.streamShimmer);
+
+    // River pebbles & fallen mossy log (decomposer habitat)
+    const rockGeo = new THREE.DodecahedronGeometry(0.13, 0);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+    const rocks: [number, number, number][] = [
+      [-2.1, 0.09, -0.4],
+      [-1.3, 0.08, 0.42],
+      [0.35, 0.09, -0.42],
+      [1.45, 0.08, 0.72],
+      [2.25, 0.09, -0.05]
+    ];
+    rocks.forEach(([x, y, z], i) => {
+      const m = new THREE.Mesh(rockGeo, rockMat);
+      m.position.set(x, y, z);
+      m.scale.set(1.25, 0.55, 0.9 + (i % 2) * 0.35);
+      m.rotation.y = i * 0.9;
+      baseGroup.add(m);
+    });
+
+    // Fallen mossy log with decomposer mushrooms
+    const log = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.14, 1.15, 10),
+      new THREE.MeshStandardMaterial({ color: 0x4b3423, roughness: 0.92 })
+    );
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = 0.42;
+    log.position.set(-1.35, 0.15, 1.55);
+    baseGroup.add(log);
+
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.09, 7), stemMat);
+      stem.position.y = 0.045;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
+      cap.position.y = 0.09;
+      g.add(stem, cap);
+      g.position.set(-1.55 + i * 0.15, 0.23, 1.48 + (i % 2) * 0.12);
+      g.scale.setScalar(0.8 + (i % 2) * 0.35);
+      baseGroup.add(g);
+    }
+  }
+
+  private buildTree(
+    x: number,
+    z: number,
+    trunkH: number,
+    trunkR: number,
+    crownR: number,
+    crownColor: number,
+    emergent: boolean
+  ): THREE.Group {
+    const tree = new THREE.Group();
+    tree.position.set(x, 0.05, z);
+
+    const trunkMat = new THREE.MeshStandardMaterial({
+      color: emergent ? 0x5c3d28 : 0x4e3524,
+      roughness: 0.92,
+      transparent: true,
+      opacity: 1
+    });
+    this.canopyMaterials.push(trunkMat);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(trunkR * 0.62, trunkR, trunkH, 10), trunkMat);
+    trunk.position.y = trunkH / 2;
+    tree.add(trunk);
+
+    // Buttress roots (rễ bạnh vè — hallmark of tropical rainforest giants)
+    if (emergent) {
+      const finGeo = new THREE.BoxGeometry(trunkR * 0.35, 0.72, trunkR * 2.1);
+      for (let i = 0; i < 4; i++) {
+        const fin = new THREE.Mesh(finGeo, trunkMat);
+        const a = (i * Math.PI) / 2 + 0.35;
+        fin.position.set(Math.cos(a) * trunkR * 0.85, 0.28, Math.sin(a) * trunkR * 0.85);
+        fin.rotation.y = -a + Math.PI / 2;
+        fin.rotation.x = 0.24;
+        tree.add(fin);
+      }
+      // Epiphytic tropical orchid cluster clinging to emergent trunk
+      const orchidMat = new THREE.MeshStandardMaterial({
+        color: 0xe879f9,
+        emissive: 0x86198f,
+        emissiveIntensity: 0.25,
+        roughness: 0.4,
+        transparent: true,
+        opacity: 1
+      });
+      this.canopyMaterials.push(orchidMat);
+      for (let k = 0; k < 3; k++) {
+        const petal = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), orchidMat);
+        petal.position.set(trunkR * 0.88, trunkH * 0.48 + k * 0.09, (k - 1) * 0.08);
+        tree.add(petal);
+      }
+    }
+
+    // Multi-lobed organic canopy crown
+    const crownGroup = new THREE.Group();
+    crownGroup.position.y = trunkH;
+    const crownMat = new THREE.MeshStandardMaterial({
+      color: crownColor,
+      roughness: 0.78,
+      transparent: true,
+      opacity: 1
+    });
+    this.canopyMaterials.push(crownMat);
+
+    const lobes: [number, number, number, number][] = emergent
+      ? [
+          [0, 0.22, 0, 1.0],
+          [-0.65, 0.06, 0.28, 0.74],
+          [0.64, 0.08, -0.22, 0.78],
+          [0.12, 0.1, 0.62, 0.68],
+          [-0.18, 0.06, -0.58, 0.7]
+        ]
+      : [
+          [0, 0.14, 0, 0.92],
+          [-0.48, -0.02, 0.24, 0.68],
+          [0.46, 0.02, -0.25, 0.66],
+          [0.1, 0.04, 0.44, 0.6]
+        ];
+
+    const sphereGeo = new THREE.DodecahedronGeometry(crownR, 1);
+    lobes.forEach(([lx, ly, lz, sc]) => {
+      const m = new THREE.Mesh(sphereGeo, crownMat);
+      m.position.set(lx * crownR, ly * crownR, lz * crownR);
+      m.scale.set(sc * 1.15, sc * 0.68, sc * 1.05);
+      crownGroup.add(m);
+    });
+
+    // Hanging liana vine on canopy trees
+    const vineMat = new THREE.MeshStandardMaterial({
+      color: 0x3f6212,
+      roughness: 0.85,
+      transparent: true,
+      opacity: 0.9
+    });
+    this.canopyMaterials.push(vineMat);
+    const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, trunkH * 0.58, 5), vineMat);
+    vine.position.set(crownR * 0.45, -trunkH * 0.3, crownR * 0.2);
+    crownGroup.add(vine);
+
+    tree.add(crownGroup);
+    this.canopyCrowns.push({ mesh: crownGroup, baseRotZ: 0, phase: x * 1.3 + z * 0.9 });
+    return tree;
+  }
+
+  private buildRainforestStrata(): void {
+    this.strataGroup = new THREE.Group();
+    this.scene.add(this.strataGroup);
+
+    // Stratum 1: Emergent giant trees (Tầng vượt tán 35–45m)
+    this.strataGroup.add(this.buildTree(-1.82, -1.68, 3.25, 0.22, 0.95, 0x16a34a, true));
+    this.strataGroup.add(this.buildTree(1.75, -1.72, 3.05, 0.2, 0.9, 0x22c55e, true));
+
+    // Stratum 2: Dense Canopy trees (Tầng tán rừng 20–30m)
+    const canopySpecs: [number, number, number, number, number, number][] = [
+      [-2.15, 0.95, 2.05, 0.14, 0.72, 0x15803d],
+      [2.12, 0.98, 2.15, 0.14, 0.76, 0x166534],
+      [-0.35, -2.02, 2.32, 0.15, 0.78, 0x15803d],
+      [0.72, -1.95, 1.98, 0.13, 0.68, 0x14532d],
+      [-2.05, -0.58, 1.88, 0.12, 0.64, 0x166534],
+      [2.18, -0.52, 1.95, 0.13, 0.66, 0x15803d]
+    ];
+    canopySpecs.forEach(([x, z, h, r, cr, col]) => {
+      this.strataGroup.add(this.buildTree(x, z, h, r, cr, col, false));
+    });
+
+    // Stratum 3: Understory saplings & shade-loving shrubs
+    const underSpecs: [number, number, number][] = [
+      [-1.18, -1.32, 0.95],
+      [1.22, -1.25, 0.9],
+      [-1.92, 1.88, 0.82],
+      [1.92, 1.85, 0.86]
+    ];
+    underSpecs.forEach(([x, z, h]) => {
+      this.strataGroup.add(this.buildTree(x, z, h, 0.075, 0.42, 0x059669, false));
+    });
+
+    // Clear 3D educational strata labels positioned cleanly inside default overview frame
+    const l1 = makeLabelSprite('Tầng vượt tán (35–45m)', '#15803d', '#f8fafc', 1.15);
+    l1.position.set(-1.35, 3.88, -1.55);
+    const l2 = makeLabelSprite('Tầng tán rừng (20–30m)', '#047857', '#f8fafc', 1.1);
+    l2.position.set(-0.22, 2.86, -1.85);
+    const l3 = makeLabelSprite('Tầng dưới tán & Thảm tươi', '#0f766e', '#f8fafc', 1.05);
+    l3.position.set(-2.05, 1.38, 1.28);
+    const l4 = makeLabelSprite('Quần thể Hươu rừng (1 ha)', '#b45309', '#f8fafc', 1.05);
+    l4.position.set(-0.2, 0.92, 2.22);
+
+    this.labelSprites = [l1, l2, l3, l4];
+    this.strataGroup.add(l1, l2, l3);
+    this.scene.add(l4);
+  }
+
+  private buildForestFloorFlora(): void {
+    const floraGroup = new THREE.Group();
+    this.scene.add(floraGroup);
+
+    // Lush tropical fern rosettes (dương xỉ)
+    const fernMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.75, side: THREE.DoubleSide });
+    const frondGeo = new THREE.ConeGeometry(0.11, 0.36, 4);
+    const fernSpots: [number, number][] = [
+      [-1.5, -1.2],
+      [1.45, -1.15],
+      [-1.85, 0.45],
+      [1.82, 0.52],
+      [-0.85, 1.98],
+      [0.95, 1.95],
+      [0.12, -1.52]
+    ];
+    fernSpots.forEach(([fx, fz]) => {
+      const rosette = new THREE.Group();
+      rosette.position.set(fx, 0.08, fz);
+      for (let i = 0; i < 6; i++) {
+        const frond = new THREE.Mesh(frondGeo, fernMat);
+        const a = (i * Math.PI) / 3;
+        frond.position.set(Math.cos(a) * 0.12, 0.08, Math.sin(a) * 0.12);
+        frond.rotation.z = -Math.cos(a) * 0.95;
+        frond.rotation.x = Math.sin(a) * 0.95;
+        rosette.add(frond);
+      }
+      floraGroup.add(rosette);
+    });
+
+    // Dynamic herb/grass food patches (react to grazing pressure & rainfall!)
+    const patchGeo = new THREE.ConeGeometry(0.16, 0.24, 6);
+    const patchCoords: [number, number][] = [
+      [-0.95, 0.85], [-0.55, 1.25], [-0.15, 0.95], [0.55, 1.15], [1.05, 0.82],
+      [1.25, 1.48], [-1.15, -0.58], [-0.45, -0.95], [0.25, -0.82], [0.95, -0.68],
+      [1.38, -0.25], [-1.45, 0.18], [-0.12, 1.68], [0.68, 1.72], [-0.72, -1.35],
+      [0.52, -1.38], [0.02, 0.15], [-0.88, 0.12]
+    ];
+    patchCoords.forEach(([px, pz], idx) => {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.82 });
+      const mesh = new THREE.Mesh(patchGeo, mat);
+      const baseScale = 0.78 + (idx % 3) * 0.18;
+      mesh.position.set(px, 0.14, pz);
+      mesh.scale.set(baseScale, baseScale, baseScale);
+      floraGroup.add(mesh);
+      this.grassPatches.push({ mesh, mat, baseScale });
+    });
+  }
+
+  private createDeerMesh(ageGroup: AgeGroup): { root: THREE.Group; ring: THREE.Mesh } {
+    const root = new THREE.Group();
+    const coatHex = ageGroup === 'juvenile' ? 0xf59e0b : ageGroup === 'adult' ? 0xc26a2e : 0x78716c;
+    const coatMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.68 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+
+    // Torso
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.18, 6, 10), coatMat);
+    body.rotation.z = Math.PI / 2;
+    body.position.set(0, 0.23, 0);
+    root.add(body);
+
+    // Juvenile pale spots
+    if (ageGroup === 'juvenile') {
+      const spotGeo = new THREE.SphereGeometry(0.018, 6, 6);
+      for (const [sx, sy, sz] of [
+        [-0.04, 0.28, 0.06],
+        [0.03, 0.29, 0.06],
+        [-0.03, 0.28, -0.06],
+        [0.04, 0.29, -0.06]
+      ]) {
+        const sp = new THREE.Mesh(spotGeo, whiteMat);
+        sp.position.set(sx, sy, sz);
+        root.add(sp);
+      }
+    }
+
+    // Neck & Head
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.05, 0.15, 8), coatMat);
+    neck.position.set(0.11, 0.31, 0);
+    neck.rotation.z = -0.35;
+    root.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), coatMat);
+    head.scale.set(1.3, 0.9, 0.85);
+    head.position.set(0.16, 0.38, 0);
+    root.add(head);
+
+    // Ears
+    const earGeo = new THREE.ConeGeometry(0.018, 0.055, 5);
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(earGeo, coatMat);
+      ear.position.set(0.14, 0.425, side * 0.036);
+      ear.rotation.x = side * 0.4;
+      root.add(ear);
+    }
+
+    // Branching antlers on adult stags
+    if (ageGroup === 'adult') {
+      const antlerMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 });
+      const stemGeo = new THREE.CylinderGeometry(0.008, 0.012, 0.12, 5);
+      for (const side of [-1, 1]) {
+        const a1 = new THREE.Mesh(stemGeo, antlerMat);
+        a1.position.set(0.15, 0.47, side * 0.032);
+        a1.rotation.x = side * 0.35;
+        a1.rotation.z = 0.18;
+        root.add(a1);
+      }
+    }
+
+    // White tail
+    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), whiteMat);
+    tail.position.set(-0.15, 0.25, 0);
+    root.add(tail);
+
+    // 4 slender legs
+    const legGeo = new THREE.CylinderGeometry(0.014, 0.012, 0.17, 6);
+    for (const [lx, lz] of [
+      [-0.08, -0.042],
+      [-0.08, 0.042],
+      [0.08, -0.042],
+      [0.08, 0.042]
+    ]) {
+      const leg = new THREE.Mesh(legGeo, legMat);
+      leg.position.set(lx, 0.09, lz);
+      root.add(leg);
+    }
+
+    // Competition warning ring (glows when density > K)
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.17, 0.23, 20),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.015;
+    root.add(ring);
+
+    return { root, ring };
+  }
+
+  private buildTerrestrialPopulation(): void {
+    const popGroup = new THREE.Group();
+    this.scene.add(popGroup);
+
+    const maxIndividuals = 28;
+    // 3 natural herd clusters around the stream & feeding clearings (avoiding trunks)
+    const herdCenters: [number, number][] = [
+      [-0.85, 1.05],
+      [0.88, 1.02],
+      [0.08, -0.95]
+    ];
+
+    // Deterministic LCG for reproducible random ecological scatter
+    let seed = 4209;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    for (let i = 0; i < maxIndividuals; i++) {
+      // Realistic age pyramid distribution: ~30% juvenile, ~52% adult, ~18% elder
+      const ageGroup: AgeGroup = i % 10 < 3 ? 'juvenile' : i % 10 < 8 ? 'adult' : 'elder';
+      const baseScale = ageGroup === 'juvenile' ? 0.68 : ageGroup === 'adult' ? 1.02 : 0.92;
+      const { root, ring } = this.createDeerMesh(ageGroup);
+      root.scale.setScalar(baseScale);
+
+      // 1) Grouped (Theo nhóm): clustered tightly around 3 clearings
+      const hc = herdCenters[i % herdCenters.length];
+      const angleG = ((Math.floor(i / 3) * 2.399) % (Math.PI * 2)) + 0.2;
+      const radG = ageGroup === 'juvenile' ? 0.22 + (i % 3) * 0.1 : 0.35 + (Math.floor(i / 3) % 4) * 0.16;
+      const groupTarget = new THREE.Vector3(
+        THREE.MathUtils.clamp(hc[0] + Math.cos(angleG) * radG, -1.7, 1.7),
+        0.055,
+        THREE.MathUtils.clamp(hc[1] + Math.sin(angleG) * radG, -1.45, 1.95)
+      );
+
+      // 2) Uniform (Đồng đều): regular staggered grid across the 1-ha plot
+      const cols = 7;
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const ux = -1.68 + col * 0.56 + (row % 2 === 1 ? 0.14 : 0);
+      const uz = -1.32 + row * 0.96;
+      const uniformTarget = new THREE.Vector3(THREE.MathUtils.clamp(ux, -1.75, 1.75), 0.055, uz);
+
+      // 3) Random (Ngẫu nhiên): seeded scatter
+      const rx = (nextRand() * 2 - 1) * 1.68;
+      const rz = -1.35 + nextRand() * 3.15;
+      const randomTarget = new THREE.Vector3(rx, 0.055, rz);
+
+      root.position.copy(groupTarget);
+      root.rotation.y = nextRand() * Math.PI * 2;
+      popGroup.add(root);
+
+      this.deerActors.push({
+        root,
+        ring,
+        ageGroup,
+        baseScale,
+        phase: i * 0.77,
+        groupTarget,
+        uniformTarget,
+        randomTarget,
+        wanderRadius: 0.09 + (i % 3) * 0.03
+      });
+    }
+  }
+
+  private buildCanopyFlyers(): void {
+    // 5 colorful tropical butterflies / birds gliding gently around understory & canopy
+    const wingColors = [0x38bdf8, 0xfbbf24, 0x34d399, 0xf472b6, 0x60a5fa];
+    const wingGeo = new THREE.PlaneGeometry(0.14, 0.09);
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: wingColors[i],
+        emissive: wingColors[i],
+        emissiveIntensity: 0.22,
+        side: THREE.DoubleSide
+      });
+      const left = new THREE.Mesh(wingGeo, mat);
+      left.position.x = -0.06;
+      const right = new THREE.Mesh(wingGeo, mat);
+      right.position.x = 0.06;
+      g.add(left, right);
+      this.scene.add(g);
+      this.flyers.push({
+        group: g,
+        radius: 0.95 + i * 0.32,
+        height: 1.35 + (i % 3) * 0.58,
+        speed: 0.55 + i * 0.12,
+        phase: i * 1.3
+      });
+    }
+  }
+
+  private buildClimateEffects(): void {
+    // Diagonal sunlit shafts filtering through canopy
+    const beamGeo = new THREE.ConeGeometry(0.75, 4.4, 16, 1, true);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.075,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    for (const [bx, bz] of [
+      [-0.65, -0.35],
+      [0.75, 0.45]
+    ]) {
+      const beam = new THREE.Mesh(beamGeo, beamMat.clone());
+      beam.position.set(bx, 2.1, bz);
+      beam.rotation.z = -0.22;
+      this.scene.add(beam);
+      this.sunbeams.push(beam);
+    }
+
+    // 180 animated tropical raindrops
+    const count = 180;
+    this.rainPositions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      this.rainPositions[i * 3] = (Math.random() - 0.5) * 5.2;
+      this.rainPositions[i * 3 + 1] = 0.2 + Math.random() * 4.4;
+      this.rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 5.2;
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(this.rainPositions, 3));
+    this.rainMat = new THREE.PointsMaterial({
+      color: 0xbae6fd,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.65
+    });
+    this.rainPoints = new THREE.Points(rainGeo, this.rainMat);
+    this.scene.add(this.rainPoints);
+  }
+
+  public setStep(step: StepId, instant = false): void {
+    this.activeStep = step;
+    if (step === 'a') {
+      this.density = 8;
+      this.distribution = 'random';
+      this.rainfall = 75;
+    } else if (step === 'b') {
+      this.density = 16;
+      this.distribution = 'group';
+      this.rainfall = 85;
+    } else {
+      this.density = 26;
+      this.distribution = 'uniform';
+      this.rainfall = 45;
+    }
+    if (instant) {
+      for (let i = 0; i < this.deerActors.length; i++) {
+        const d = this.deerActors[i];
+        const target =
+          this.distribution === 'group'
+            ? d.groupTarget
+            : this.distribution === 'uniform'
+              ? d.uniformTarget
+              : d.randomTarget;
+        d.root.position.copy(target);
+      }
+    }
+    this.emitTelemetry(true);
+  }
+
+  public setParam(key: string, value: number | string | boolean): void {
+    this.autoPlayStatus = 'idle';
+    if (key === 'density' && typeof value === 'number') this.density = Math.round(value);
+    if (key === 'distribution' && (value === 'group' || value === 'uniform' || value === 'random')) {
+      this.distribution = value;
+    }
+    if (key === 'rainfall' && typeof value === 'number') this.rainfall = Math.round(value);
+    if (key === 'showStrata' && typeof value === 'boolean') this.showStrata = value;
+
+    const k = this.getCarryingCapacity();
+    this.activeStep = this.density > k ? 'c' : this.density < k * 0.55 ? 'a' : 'b';
+    this.emitTelemetry(true);
+  }
+
+  protected onUpdate(dt: number): void {
+    this.simTime += dt;
+    const K = this.getCarryingCapacity();
+    const overcrowdRatio = Math.max(0, (this.density - K) / Math.max(1, K));
+    const foodRatio = THREE.MathUtils.clamp((K / Math.max(6, this.density)) * (0.65 + (this.rainfall / 100) * 0.45), 0.3, 1.15);
+
+    // 1. Canopy cutaway visibility & gentle tropical wind sway
+    const targetCanopyOpacity = this.showStrata ? 1.0 : 0.14;
+    for (const mat of this.canopyMaterials) {
+      mat.opacity += (targetCanopyOpacity - mat.opacity) * (1 - Math.exp(-6 * dt));
+    }
+    for (let i = 0; i < 3; i++) {
+      if (this.labelSprites[i]) this.labelSprites[i].visible = this.showStrata;
+    }
+    for (const c of this.canopyCrowns) {
+      c.mesh.rotation.z = c.baseRotZ + Math.sin(this.simTime * 1.1 + c.phase) * 0.025;
+    }
+
+    // 2. Dynamic flora color & vigor based on rainfall and grazing pressure
+    const lushCol = new THREE.Color(0x22c55e);
+    const dryCol = new THREE.Color(0xca8a04);
+    const healthT = THREE.MathUtils.clamp((foodRatio - 0.35) / 0.75, 0, 1);
+    for (const g of this.grassPatches) {
+      g.mat.color.copy(dryCol).lerp(lushCol, healthT);
+      const s = g.baseScale * (0.48 + healthT * 0.62);
+      g.mesh.scale.set(s, s, s);
+    }
+
+    // 3. Stream water shimmer
+    (this.streamShimmer.material as THREE.MeshBasicMaterial).opacity =
+      (0.1 + 0.08 * Math.sin(this.simTime * 2.5)) * (0.45 + (this.rainfall / 100) * 0.65);
+
+    // 4. Terrestrial population (Deer herd) movement, age groups & competition rings
+    const lerpFactor = 1 - Math.exp(-3.4 * dt);
+    const tmpTarget = new THREE.Vector3();
+    for (let i = 0; i < this.deerActors.length; i++) {
+      const actor = this.deerActors[i];
+      const active = i < this.density;
+      actor.root.visible = active;
+      if (!active) continue;
+
+      const baseTarget =
+        this.distribution === 'group'
+          ? actor.groupTarget
+          : this.distribution === 'uniform'
+            ? actor.uniformTarget
+            : actor.randomTarget;
+
+      // Subtle living grazing orbit around target point
+      tmpTarget.set(
+        baseTarget.x + Math.cos(this.simTime * 0.65 + actor.phase) * actor.wanderRadius,
+        baseTarget.y + Math.abs(Math.sin(this.simTime * 2.8 + actor.phase)) * 0.018,
+        baseTarget.z + Math.sin(this.simTime * 0.55 + actor.phase) * actor.wanderRadius
+      );
+
+      const dx = tmpTarget.x - actor.root.position.x;
+      const dz = tmpTarget.z - actor.root.position.z;
+      actor.root.position.lerp(tmpTarget, lerpFactor);
+
+      if (dx * dx + dz * dz > 0.0004) {
+        const desiredYaw = Math.atan2(-dz, dx);
+        let diff = desiredYaw - actor.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        actor.root.rotation.y += diff * (1 - Math.exp(-5 * dt));
+      }
+
+      // Highlight intraspecific competition when density exceeds carrying capacity K
+      const ringMat = actor.ring.material as THREE.MeshBasicMaterial;
+      if (overcrowdRatio > 0) {
+        ringMat.opacity = (0.35 + 0.35 * Math.sin(this.simTime * 4.5 + actor.phase)) * Math.min(1, overcrowdRatio * 2.2);
+        ringMat.color.setHex(overcrowdRatio > 0.3 ? 0xef4444 : 0xf59e0b);
+      } else {
+        ringMat.opacity = 0;
+      }
+    }
+
+    // 5. Canopy butterflies / birds flapping & gliding
+    for (const f of this.flyers) {
+      const t = this.simTime * f.speed + f.phase;
+      f.group.position.set(Math.cos(t) * f.radius, f.height + Math.sin(t * 2.2) * 0.16, Math.sin(t) * f.radius);
+      f.group.rotation.y = -t;
+      const flap = Math.sin(this.simTime * 14 + f.phase) * 0.65;
+      if (f.group.children[0]) f.group.children[0].rotation.z = flap;
+      if (f.group.children[1]) f.group.children[1].rotation.z = -flap;
+    }
+
+    // 6. Sunbeams vs Tropical Rainfall animation
+    const rainStrength = THREE.MathUtils.clamp((this.rainfall - 35) / 65, 0, 1);
+    this.rainPoints.visible = rainStrength > 0.05;
+    this.rainMat.opacity = rainStrength * 0.72;
+    if (this.rainPoints.visible) {
+      const fallSpeed = 2.6 + rainStrength * 2.4;
+      for (let i = 0; i < this.rainPositions.length; i += 3) {
+        this.rainPositions[i + 1] -= fallSpeed * dt;
+        this.rainPositions[i] -= 0.35 * dt;
+        if (this.rainPositions[i + 1] < 0.08) {
+          this.rainPositions[i] = (Math.random() - 0.5) * 5.2;
+          this.rainPositions[i + 1] = 4.45;
+          this.rainPositions[i + 2] = (Math.random() - 0.5) * 5.2;
+        }
+      }
+      (this.rainPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    }
+
+    const sunOpacity = this.showStrata ? THREE.MathUtils.clamp(0.11 - rainStrength * 0.075, 0.02, 0.11) : 0;
+    for (const b of this.sunbeams) {
+      (b.material as THREE.MeshBasicMaterial).opacity = sunOpacity;
+    }
+  }
+
+  protected getTelemetry(): LabTelemetry {
+    const K = this.getCarryingCapacity();
+    const distLabel =
+      this.distribution === 'group'
+        ? 'Theo nhóm'
+        : this.distribution === 'uniform'
+          ? 'Đồng đều'
+          : 'Ngẫu nhiên';
+
+    const juvenileCount = Math.round(this.density * 0.3);
+    const adultCount = Math.round(this.density * 0.52);
+    const elderCount = Math.max(1, this.density - juvenileCount - adultCount);
+
+    const isLow = this.density < K * 0.55;
+    const isOver = this.density > K;
+
+    return {
+      activeStep: this.activeStep,
+      readoutValue: `${this.density}`,
+      readoutUnit: `cá thể/ha (K = ${K})`,
+      readoutTone: isOver ? 'orange' : isLow ? 'teal' : 'emerald',
+      secondaryMetric: `Phân bố: ${distLabel} · Nhóm tuổi ${juvenileCount} non / ${adultCount} trưởng thành / ${elderCount} già · Ẩm ${this.rainfall}%`,
+      stateText: isOver
+        ? 'Vượt sức chứa K · Cạnh tranh cùng loài gay gắt'
+        : isLow
+          ? 'Mật độ thấp · Tài nguyên rừng mưa dư dả'
+          : 'Cân bằng sinh thái bền vững ở rừng mưa nhiệt đới',
+      statusSubtitle: isOver
+        ? `Mật độ $D = ${this.density} > K = ${K}$ cá thể/ha: thức ăn cạn dần, cá thể cạnh tranh và tự điều chỉnh số lượng.`
+        : isLow
+          ? `Mật độ $D = ${this.density}$ cá thể/ha thấp hơn sức chứa $K = ${K}$, nguồn sống dồi dào giúp quần thể tăng trưởng.`
+          : `Quần thể cân bằng ($D = ${this.density} \\le K = ${K}$), sống thành đàn theo 4 tầng rừng mưa nhiệt đới giàu ẩm.`,
+      phaseIndex: this.activeStep === 'a' ? 1 : this.activeStep === 'b' ? 2 : 3,
+      progress: THREE.MathUtils.clamp((this.density - 6) / 22, 0, 1),
+      autoPlayStatus: this.autoPlayStatus,
+      isPaused: this.isPaused,
+      params: {
+        density: this.density,
+        distribution: this.distribution,
+        rainfall: this.rainfall,
+        showStrata: this.showStrata
+      }
+    };
+  }
+}
+
 export function createBiologyScene(
   experimentId: string,
   container: HTMLElement,
@@ -944,6 +1754,8 @@ export function createBiologyScene(
       return new HeartCirculationScene(container, onTelemetry);
     case 'khtn8-sinh-ho-hap':
       return new RespiratoryScene(container, onTelemetry);
+    case 'khtn9-sinh-quan-the-rung-mua':
+      return new RainforestPopulationScene(container, onTelemetry);
     case 'khtn9-sinh-dna':
     default:
       return new DnaReplicationScene(container, onTelemetry);

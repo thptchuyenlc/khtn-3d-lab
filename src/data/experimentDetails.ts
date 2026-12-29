@@ -855,6 +855,115 @@ export const EXPERIMENT_DETAILS: Record<string, ExperimentDetail> = {
     defaultCalculations: [
       { id: 'c1', label: 'Một đoạn DNA dài 16 cặp nucleotide (N = 32), có A = 9. Tính số G.', formulaHint: 'G = N/2 - A', unit: 'Nu' }
     ]
+  }),
+
+  'khtn9-sinh-quan-the-rung-mua': withMeta('khtn9-sinh-quan-the-rung-mua', {
+    shortParagraph:
+      'Mô hình cắt lớp 3D ô tiêu chuẩn $S = 1\\text{ ha}$ của hệ sinh thái rừng mưa nhiệt đới gồm 4 tầng thực vật (vượt tán, tán rừng, dưới tán, thảm tươi) và quần thể Hươu rừng trên cạn. Quan sát sự biến đổi mật độ $D = N/S$, 3 kiểu phân bố không gian (theo nhóm, đồng đều, ngẫu nhiên), cấu trúc 3 nhóm tuổi và sự tự điều chỉnh khi vượt sức chứa môi trường $K$.',
+    conclusionParagraph:
+      'Quần thể sinh vật là tập hợp các cá thể cùng loài sống trong một sinh cảnh xác định, có khả năng sinh sản tạo thế hệ mới. Các đặc trưng cơ bản gồm kích thước, mật độ ($D = N/S$), tỉ lệ giới tính, thành phần nhóm tuổi và kiểu phân bố (phổ biến nhất là theo nhóm). Khi mật độ vượt quá sức chứa $K$ của rừng mưa nhiệt đới, cạnh tranh cùng loài tăng mạnh giúp tự điều chỉnh số lượng về trạng thái cân bằng sinh thái.',
+    equipment: [
+      'Ô tiêu chuẩn 3D diện tích S = 1 ha cắt lớp địa chất rừng mưa nhiệt đới',
+      '4 tầng thực vật nhiệt đới (cây chò chỉ rễ bạnh vè, tán rừng, phong lan, dương xỉ, nấm phân giải)',
+      'Quần thể Hươu rừng 3 nhóm tuổi (trước sinh sản, đang sinh sản, sau sinh sản)',
+      'Bộ điều chỉnh mật độ quần thể, kiểu phân bố, lượng mưa – độ ẩm và nút cắt mở tầng tán'
+    ],
+    readings: [
+      {
+        id: 'a',
+        shortLabel: 'Bước a',
+        label: 'a) Mật độ thấp · Phân bố ngẫu nhiên',
+        valueLabel: '8 cá thể/ha',
+        stateLabel: 'Tài nguyên dư dả · D < K',
+        caption: 'Mật độ thấp ($D = 8 \\text{ cá thể/ha} < K = 21$), thảm cỏ tươi tốt, nguồn sống dồi dào nên ít cạnh tranh và quần thể tăng trưởng thuận lợi.'
+      },
+      {
+        id: 'b',
+        shortLabel: 'Bước b',
+        label: 'b) Cân bằng sinh thái · Phân bố theo nhóm',
+        valueLabel: '16 cá thể/ha',
+        stateLabel: 'Ổn định · Đàn hỗ trợ nhau',
+        caption: 'Phân bố theo nhóm (phổ biến nhất trong rừng mưa nhiệt đới) giúp các cá thể hỗ trợ kiếm ăn quanh nguồn nước và bảo vệ con non ở trung tâm đàn.'
+      },
+      {
+        id: 'c',
+        shortLabel: 'Bước c',
+        label: 'c) Vượt sức chứa K · Cạnh tranh gay gắt',
+        valueLabel: '26 cá thể/ha',
+        stateLabel: 'Quá tải (D > K) · Tự điều chỉnh',
+        caption: 'Mùa khô lượng mưa giảm khiến sức chứa giảm còn $K = 16$ trong khi $D = 26$: thức ăn cạn kiệt, xuất hiện vòng cạnh tranh đỏ và xu hướng phân bố đồng đều/tách đàn.'
+      }
+    ],
+    equations: [
+      { label: 'Mật độ cá thể của quần thể', tex: 'D = \\frac{N}{S} \\quad (\\text{cá thể/ha})' },
+      { label: 'Điều kiện cân bằng sức chứa môi trường', tex: 'D \\le K(\\text{độ ẩm, thức ăn}) \\;\\Rightarrow\\; \\text{Ổn định sinh thái}' }
+    ],
+    legend: [
+      { id: 'juv', swatch: '#f59e0b', formulaTex: '\\text{Trước sinh sản}', note: 'Cá thể non (~30%), kích thước nhỏ có đốm sáng, bảo đảm tăng trưởng quần thể.' },
+      { id: 'adult', swatch: '#c26a2e', formulaTex: '\\text{Đang sinh sản}', note: 'Cá thể trưởng thành (~52%, có gạc), quyết định mức sinh sản của quần thể.' },
+      { id: 'elder', swatch: '#78716c', formulaTex: '\\text{Sau sinh sản}', note: 'Cá thể già (~18%), không còn sinh sản nhưng tích lũy kinh nghiệm dẫn đàn.' },
+      { id: 'comp', swatch: '#ef4444', formulaTex: 'D > K \\text{ (Cạnh tranh)}', note: 'Vòng cảnh báo đỏ dưới chân cá thể khi mật độ vượt sức chứa của sinh cảnh.' }
+    ],
+    controls: [
+      { type: 'slider', key: 'density', label: 'Mật độ quần thể (N trên 1 ha)', unit: 'cá thể/ha', min: 6, max: 28, step: 2, defaultValue: 16 },
+      {
+        type: 'select',
+        key: 'distribution',
+        label: 'Kiểu phân bố cá thể',
+        options: [
+          { value: 'group', label: 'Theo nhóm (phổ biến nhất)' },
+          { value: 'uniform', label: 'Đồng đều (cạnh tranh cao)' },
+          { value: 'random', label: 'Ngẫu nhiên (môi trường đều)' }
+        ],
+        defaultValue: 'group'
+      },
+      { type: 'slider', key: 'rainfall', label: 'Lượng mưa & Độ ẩm rừng', unit: '%', min: 20, max: 100, step: 5, defaultValue: 80 },
+      { type: 'toggle', key: 'showStrata', label: 'Lớp tầng tán rừng', onLabel: 'Đang hiện 4 tầng rừng', offLabel: 'Cắt mở quan sát mặt đất', defaultValue: true }
+    ],
+    storyboard: [
+      {
+        timeRange: '0:00 – 0:38',
+        title: 'Sinh cảnh 4 tầng rừng mưa nhiệt đới & mật độ thấp',
+        narration: 'Rừng mưa nhiệt đới có độ ẩm cao, phân hóa thành 4 tầng thực vật từ tầng vượt tán đến thảm tươi. Khi mật độ quần thể còn thấp ($8\\text{ cá thể/ha}$), nguồn thức ăn dồi dào và cá thể phân tán rộng.',
+        stepId: 'a',
+        visualCue: 'Thảm cỏ xanh mướt, mưa nhiệt đới nhẹ, 8 cá thể phân bố ngẫu nhiên.'
+      },
+      {
+        timeRange: '0:38 – 1:18',
+        title: 'Phân bố theo nhóm & cân bằng sinh thái',
+        narration: 'Trong tự nhiên, quần thể thường phân bố theo nhóm quanh nguồn thức ăn và suối nước để hỗ trợ nhau kiếm ăn và chống kẻ thù. Ba nhóm tuổi phối hợp giúp quần thể duy trì ổn định quanh sức chứa $K$.',
+        stepId: 'b',
+        visualCue: '16 cá thể quy tụ thành 3 cụm đàn ổn định bên bờ suối, con non ở trung tâm.'
+      },
+      {
+        timeRange: '1:18 – 1:55',
+        title: 'Khô hạn, vượt sức chứa K & cạnh tranh cùng loài',
+        narration: 'Khi lượng mưa giảm kéo sức chứa $K$ xuống $16$ trong khi mật độ tăng lên $26\\text{ cá thể/ha}$, cỏ non úa vàng, cạnh tranh thức ăn gay gắt làm quần thể giãn đều và tự điều chỉnh số lượng.',
+        stepId: 'c',
+        visualCue: 'Thảm cỏ thu nhỏ ngả vàng, vòng cảnh báo đỏ nhấp nháy, cá thể giãn đều.'
+      }
+    ],
+    defaultReportTable: {
+      columns: [
+        { key: 'case', label: 'Trạng thái khảo sát', editable: false },
+        { key: 'density', label: 'Mật độ D (cá thể/ha)', editable: true },
+        { key: 'dist', label: 'Kiểu phân bố', editable: true },
+        { key: 'state', label: 'So sánh D với sức chứa K & hiện tượng', editable: true }
+      ],
+      rows: [
+        { id: 'r1', cells: { case: 'Bước a (Mật độ thấp)', density: '8', dist: '', state: '' } },
+        { id: 'r2', cells: { case: 'Bước b (Cân bằng)', density: '16', dist: '', state: '' } },
+        { id: 'r3', cells: { case: 'Bước c (Quá tải)', density: '26', dist: '', state: '' } }
+      ]
+    },
+    defaultCalculations: [
+      {
+        id: 'c1',
+        label: 'Một khu rừng mưa nhiệt đới diện tích S = 2,5 ha có tổng cộng N = 40 cá thể hươu rừng. Tính mật độ quần thể D.',
+        formulaHint: 'D = N / S = 40 / 2,5',
+        unit: 'cá thể/ha'
+      }
+    ]
   })
 };
 

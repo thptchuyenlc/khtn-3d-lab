@@ -534,6 +534,45 @@
           "explanation": "Nhờ nguyên tắc khuôn mẫu, bổ sung và bán bảo toàn, mỗi lần nhân đôi tạo 2 phân tử DNA con giống hệt DNA ban đầu."
         }
       ]
+    },
+    {
+      "id": "quiz-khtn9-sinh-quan-the-rung-mua",
+      "experimentId": "khtn9-sinh-quan-the-rung-mua",
+      "grade": 9,
+      "subject": "biology",
+      "lessonCode": "Bài 42",
+      "title": "Quần thể sinh vật trên cạn ở rừng mưa nhiệt đới",
+      "chapter": "Sinh vật và môi trường — Quần thể sinh vật",
+      "questions": [
+        {
+          "id": "q-9s-4",
+          "q": "Tập hợp sinh vật nào sau đây ở rừng mưa nhiệt đới là một quần thể sinh vật?",
+          "options": ["Tất cả các loài chim sống trong rừng Cúc Phương", "Đàn hươu sao cùng sống trong một khu rừng nhiệt đới và có khả năng sinh sản với nhau", "Cây chò chỉ, dương xỉ và phong lan trên cùng một sườn núi", "Các loài cá và thực vật thủy sinh trong một dòng suối rừng"],
+          "answer": 1,
+          "explanation": "Quần thể sinh vật phải gồm các cá thể CÙNG LOÀI, cùng sống trong một không gian xác định vào thời điểm nhất định và có khả năng sinh sản tạo thế hệ mới."
+        },
+        {
+          "id": "q-9s-5",
+          "q": "Trong ô tiêu chuẩn diện tích $S = 2,5\\text{ ha}$ rừng mưa nhiệt đới đếm được $N = 45$ cá thể hươu rừng. Mật độ cá thể của quần thể là:",
+          "options": ["$15\\text{ cá thể/ha}$", "$18\\text{ cá thể/ha}$", "$22,5\\text{ cá thể/ha}$", "$45\\text{ cá thể/ha}$"],
+          "answer": 1,
+          "explanation": "Áp dụng công thức mật độ quần thể: $D = \\frac{N}{S} = \\frac{45}{2,5} = 18\\text{ cá thể/ha}$."
+        },
+        {
+          "id": "q-9s-6",
+          "q": "Kiểu phân bố cá thể phổ biến nhất trong tự nhiên ở quần thể động vật rừng mưa nhiệt đới là kiểu nào và có ý nghĩa gì?",
+          "options": ["Phân bố đồng đều — giúp tăng cạnh tranh trực tiếp", "Phân bố theo nhóm — giúp các cá thể hỗ trợ nhau kiếm ăn và chống kẻ thù", "Phân bố ngẫu nhiên — chỉ xuất hiện khi thiếu thức ăn nghiêm trọng", "Phân bố theo hàng thẳng — do gió rừng tạo thành"],
+          "answer": 1,
+          "explanation": "Do nguồn thức ăn và nước phân bố không đồng đều trong sinh cảnh, cá thể thường sống tụ tập theo nhóm để hỗ trợ nhau tìm kiếm thức ăn, chống kẻ thù và bảo vệ con non."
+        },
+        {
+          "id": "q-9s-7",
+          "q": "Khi mật độ quần thể tăng vượt quá sức chứa môi trường $K$ (nhất là vào mùa khô thiếu thức ăn), hiện tượng nào sẽ xảy ra?",
+          "options": ["Cạnh tranh cùng loài tăng mạnh, tỉ lệ sinh giảm hoặc di cư giúp tự điều chỉnh số lượng về mức cân bằng", "Tất cả các cá thể tăng kích thước gấp đôi", "Quần thể tăng trưởng mãi mãi không giới hạn", "Lượng mưa tự động tăng lên gấp 10 lần"],
+          "answer": 0,
+          "explanation": "Khi $D > K$, nguồn sống khan hiếm làm cạnh tranh cùng loài gay gắt, dẫn đến giảm sinh sản, tăng tử vong hoặc tách đàn để tự điều chỉnh mật độ về trạng thái cân bằng sinh thái."
+        }
+      ]
     }
   ]
 }

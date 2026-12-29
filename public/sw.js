@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khoahoc3d-pwa-v1';
+const CACHE_NAME = 'khoahoc3d-pwa-v2';
 const STATIC_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -22,20 +22,21 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/updates/')) return;
 
-  // Stale-While-Revalidate for mutable JSON data (quiz bank updates automatically!)
+  // Network-first with offline cache fallback for mutable JSON data (quiz bank updates appear immediately!)
   if (url.pathname.startsWith('/data/')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(req);
-        const networkPromise = fetch(req)
-          .then((res) => {
-            if (res.ok) cache.put(req, res.clone());
-            return res;
-          })
-          .catch(() => cached);
-        return cached || networkPromise;
+        try {
+          const fresh = await fetch(req);
+          if (fresh.ok) cache.put(req, fresh.clone());
+          return fresh;
+        } catch {
+          const cached = await cache.match(req);
+          if (cached) return cached;
+          throw new Error('Offline and no cached data');
+        }
       })
     );
     return;

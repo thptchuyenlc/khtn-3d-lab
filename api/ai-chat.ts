@@ -39,7 +39,8 @@ const TRUSTED_LESSONS: Record<string, { title: string; grade: number; subject: s
   'khtn7-sinh-quang-hop': { title: 'Bài 22: Quang hợp ở thực vật', grade: 7, subject: 'Sinh học', summary: '6CO2 + 6H2O → C6H12O6 + 6O2 dưới ánh sáng và diệp lục.' },
   'khtn8-sinh-tuan-hoan': { title: 'Bài 33: Tim và Hệ tuần hoàn máu', grade: 8, subject: 'Sinh học', summary: 'Tim 4 ngăn bơm máu qua vòng tuần hoàn nhỏ (phổi) và lớn (cơ quan).' },
   'khtn8-sinh-ho-hap': { title: 'Bài 34: Hệ hô hấp và Thông khí phổi', grade: 8, subject: 'Sinh học', summary: 'Hít vào cơ hoành hạ, thể tích lồng ngực tăng; thở ra ngược lại.' },
-  'khtn9-sinh-dna': { title: 'Bài 38: Cấu trúc xoắn kép DNA & Nhân đôi', grade: 9, subject: 'Sinh học', summary: 'Nguyên tắc bổ sung A–T, G–C; nhân đôi bán bảo toàn tạo 2 DNA con giống hệt.' }
+  'khtn9-sinh-dna': { title: 'Bài 38: Cấu trúc xoắn kép DNA & Nhân đôi', grade: 9, subject: 'Sinh học', summary: 'Nguyên tắc bổ sung A–T, G–C; nhân đôi bán bảo toàn tạo 2 DNA con giống hệt.' },
+  'khtn9-sinh-quan-the-rung-mua': { title: 'Bài 42: Quần thể sinh vật trên cạn ở rừng mưa nhiệt đới', grade: 9, subject: 'Sinh học', summary: 'Quần thể cùng loài trong sinh cảnh 4 tầng rừng mưa; mật độ D = N/S, 3 kiểu phân bố (theo nhóm, đồng đều, ngẫu nhiên), 3 nhóm tuổi và tự điều chỉnh khi vượt sức chứa K.' }
 };
 
 function checkRateLimit(ip: string): boolean {

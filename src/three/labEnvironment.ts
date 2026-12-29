@@ -95,37 +95,51 @@ export function buildLabStage(
   return group;
 }
 
-/** Creates a crisp canvas-textured 3D badge sprite that faces the camera. */
+/** Creates a crisp canvas-textured 3D badge sprite that auto-sizes to fit any label without clipping. */
 export function makeLabelSprite(
   text: string,
   bgColor = '#0f172a',
   textColor = '#f8fafc',
   scaleX = 1.15
 ): THREE.Sprite {
+  const height = 96;
+  const font = '700 30px "Be Vietnam Pro", system-ui, sans-serif';
+
   const canvas = document.createElement('canvas');
-  canvas.width = 384;
-  canvas.height = 96;
+  canvas.height = height;
+  const measureCtx = canvas.getContext('2d');
+  let width = 384;
+  if (measureCtx) {
+    measureCtx.font = font;
+    const textWidth = measureCtx.measureText(text).width;
+    width = Math.max(384, Math.ceil(textWidth + 68));
+  }
+  canvas.width = width;
+
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.clearRect(0, 0, 384, 96);
+    ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = bgColor;
     ctx.beginPath();
-    ctx.roundRect(8, 12, 368, 72, 20);
+    ctx.roundRect(8, 12, width - 16, height - 24, 22);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.28)';
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.fillStyle = textColor;
-    ctx.font = '700 32px "Be Vietnam Pro", system-ui, sans-serif';
+    ctx.font = font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 192, 49);
+    ctx.fillText(text, width / 2, height / 2 + 1);
   }
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(scaleX, scaleX * 0.25, 1);
+  sprite.renderOrder = 20;
+  const heightWorld = scaleX * 0.25;
+  sprite.scale.set(heightWorld * (width / height), heightWorld, 1);
   return sprite;
 }
 

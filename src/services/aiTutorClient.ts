@@ -4,7 +4,7 @@ const MAX_QUESTION_LEN = 500;
 const OFF_TOPIC_RE =
   /\b(bong da|world cup|fifa|lien quan|free fire|valorant|pubg|minecraft|tiktok|facebook|crush|nguoi yeu|xo so|chung khoan|bitcoin|crypto|chinh tri|bau cu|viet code|javascript|python)\b/i;
 const SCIENCE_RE =
-  /\b(thi nghiem|vat li|vat ly|hoa hoc|sinh hoc|khtn|lo xo|guong|archimedes|don bay|lang kinh|ohm|nuoc|bohr|nguyen tu|bao toan|ph|acid|base|kim loai|te bao|quang hop|tim|tuan hoan|phoi|ho hap|dna|so lieu|ket luan|cong thuc)\b/i;
+  /\b(thi nghiem|vat li|vat ly|hoa hoc|sinh hoc|khtn|lo xo|guong|archimedes|don bay|lang kinh|ohm|nuoc|bohr|nguyen tu|bao toan|ph|acid|base|kim loai|te bao|quang hop|tim|tuan hoan|phoi|ho hap|dna|quan the|rung mua|sinh thai|mat do|phan bo|canh tranh|suc chua|nhom tuoi|tang tan|huou|so lieu|ket luan|cong thuc)\b/i;
 
 function stripDiacritics(input: string): string {
   return input

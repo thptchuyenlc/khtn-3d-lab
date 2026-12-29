@@ -17,7 +17,7 @@ export const ISLANDS: IslandDef[] = [
   { id: 'island-b-cell', subject: 'biology', topicKey: 'bio-cell', name: 'Đảo Tế Bào', levelLabel: 'Sinh học · Lớp 6', themeColor: '#059669', accentHex: '#34d399', grades: [6], keywords: ['tế bào', 'lục lạp', 'ti thể'] },
   { id: 'island-b-plant', subject: 'biology', topicKey: 'bio-plant', name: 'Đảo Quang Hợp', levelLabel: 'Sinh học · Lớp 7', themeColor: '#15803d', accentHex: '#4ade80', grades: [7], keywords: ['quang hợp', 'lá', 'khí khổng'] },
   { id: 'island-b-body', subject: 'biology', topicKey: 'bio-body', name: 'Đảo Cơ Thể', levelLabel: 'Sinh học · Lớp 8', themeColor: '#0f766e', accentHex: '#2dd4bf', grades: [8], keywords: ['tim', 'tuần hoàn', 'hô hấp', 'phổi'] },
-  { id: 'island-b-dna', subject: 'biology', topicKey: 'bio-dna', name: 'Đảo Di Truyền', levelLabel: 'Sinh học · Lớp 9', themeColor: '#047857', accentHex: '#6ee7b7', grades: [9], keywords: ['dna', 'nucleotide', 'nhân đôi'] }
+  { id: 'island-b-dna', subject: 'biology', topicKey: 'bio-dna', name: 'Đảo Di Truyền & Sinh Thái', levelLabel: 'Sinh học · Lớp 9', themeColor: '#047857', accentHex: '#6ee7b7', grades: [9], keywords: ['dna', 'nucleotide', 'nhân đôi', 'quần thể', 'rừng mưa', 'mật độ'] }
 ];
 
 export const CURATED_ISLAND_QUESTIONS: IslandQuestion[] = [

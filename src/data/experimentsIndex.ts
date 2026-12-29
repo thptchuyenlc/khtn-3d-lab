@@ -33,7 +33,7 @@ export const SUBJECT_META: Record<
   biology: {
     label: 'Sinh học',
     shortLabel: 'Sinh học',
-    description: 'Tế bào thực vật – động vật, Quang hợp, Tuần hoàn tim, Hô hấp phổi và Nhân đôi DNA.',
+    description: 'Tế bào thực vật – động vật, Quang hợp, Tuần hoàn tim, Hô hấp phổi, Nhân đôi DNA và Quần thể rừng mưa nhiệt đới.',
     badgeCls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     accentHex: '#047857',
     ringCls: 'border-emerald-200 hover:border-emerald-400',
@@ -174,7 +174,7 @@ export const EXPERIMENTS_INDEX: ExperimentMeta[] = [
     tags: ['Kim loại', 'Tốc độ phản ứng', 'Khí Hydrogen']
   },
 
-  // === SINH HỌC (5 bài trải đều lớp 6, 7, 8, 9) ===
+  // === SINH HỌC (6 bài trải đều lớp 6, 7, 8, 9) ===
   {
     id: 'khtn6-sinh-te-bao',
     grade: 6,
@@ -229,6 +229,17 @@ export const EXPERIMENTS_INDEX: ExperimentMeta[] = [
     durationLabel: '1:50',
     highlightFormula: 'A = T,\\quad G = C,\\quad N = 2A + 2G',
     tags: ['Di truyền học', 'Acid nucleic', 'Nucleotide']
+  },
+  {
+    id: 'khtn9-sinh-quan-the-rung-mua',
+    grade: 9,
+    subject: 'biology',
+    lessonCode: 'Bài 42',
+    title: 'Quần thể sinh vật trên cạn ở rừng mưa nhiệt đới',
+    subtitle: 'Khảo sát 3D mật độ cá thể, 3 kiểu phân bố không gian, nhóm tuổi và cơ chế tự điều chỉnh theo sức chứa K',
+    durationLabel: '1:55',
+    highlightFormula: 'D = \\frac{N}{S} \\;\\; (\\text{cá thể/ha})',
+    tags: ['Sinh thái học', 'Quần thể', 'Rừng mưa nhiệt đới']
   }
 ];
 
